@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trips"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f4f6f8" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#10151b" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<title>Trip tracker</title>
+<style>
+:root{--bg:#f4f6f8;--fg:#121a24;--mut:#5d6b7a;--line:#d9dfe6;--acc:#2457c5;--bad:#c4411f;--warn:#a86a00;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#10151b;--fg:#e8edf2;--mut:#8d9aa8;--line:#26303b;--acc:#7aa2f7;--bad:#f08a6c;--warn:#e0b050}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 -apple-system,system-ui,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1000px;margin:0 auto;padding:24px max(16px,env(safe-area-inset-right)) calc(72px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.warnbox{border-color:var(--warn)}
+h1{font-size:26px;margin:0 0 12px}
+h2{font-size:17px;margin:28px 0 10px;padding-top:14px;border-top:1px solid var(--line)}
+h3{font-size:15px;margin:18px 0 6px}
+.lab{font-size:14px;color:var(--mut);margin:12px 0 6px}
+.chips,.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.row{align-items:center}
+.chip{border:1px solid var(--line);background:none;color:var(--fg);padding:9px 14px;border-radius:8px;font:inherit;cursor:pointer}
+.chip.sm{padding:6px 11px;font-size:14px}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+input,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-width:0}
+input.s{width:130px}
+.go{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:10px 22px;font:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:8px 0}
+.stats small{color:var(--mut);display:block}.stats b{font-size:21px;font-weight:600}
+.item{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.item>div:last-child{text-align:right;white-space:nowrap}
+.item small{color:var(--mut)}
+.x{background:none;border:0;color:var(--mut);cursor:pointer;font:inherit;font-size:14px;padding:0 4px;text-decoration:underline}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:2px 6px;margin:4px 6px 0 0;font-size:14px}
+.tabs{display:flex;flex-wrap:wrap;gap:0 2px;border-bottom:1px solid var(--line);margin:14px 0 18px}
+.tab{background:none;border:0;border-bottom:3px solid transparent;color:var(--mut);padding:10px 8px;font:inherit;font-size:15px;cursor:pointer;white-space:nowrap}
+.tab.on{color:var(--fg);border-bottom-color:var(--acc);font-weight:600}
+.rev{opacity:.55}.t{text-decoration:line-through}.mut{color:var(--mut)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.balbar{position:sticky;top:0;padding-top:max(8px,env(safe-area-inset-top))!important;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:20px;overflow-x:auto;padding:8px 16px;font-size:13px;white-space:nowrap}
+.balbar:empty{display:none}
+.box{border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:0 0 16px}
+details{margin:10px 0}summary{cursor:pointer}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:4px 0 12px}.bar i{display:block;height:100%;background:var(--acc)}.bar i.over{background:var(--bad)}
+.cl{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:6px 6px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}th{color:var(--mut);font-weight:500}
+button:disabled{opacity:.4;cursor:default}
+</style></head><body><div class="balbar" id="bal" aria-label="Cash and totals"></div><main>
+<section id="pick" hidden>
+<h1>Trips</h1>
+<p class="mut">Each trip keeps its own file. Open a trip, or create a new one.</p>
+<div id="triplist"></div>
+<div class="row" style="margin-top:12px"><button class="chip" onclick="pickBackup()">Load a backup</button></div>
+<h2>New trip</h2>
+<div class="row"><input id="nt_name" maxlength="40" placeholder="Trip name, for example Japan 2027" style="flex:2 1 240px"><select id="nt_kind" aria-label="Trip type"></select></div>
+<div class="row"><label class="mut" for="nt_start">Starts</label><input type="date" id="nt_start"><label class="mut" for="nt_end">Ends</label><input type="date" id="nt_end"></div>
+<div class="row"><input id="nt_budget" class="num" inputmode="decimal" placeholder="Budget in RM (optional)" style="width:210px"><input id="nt_me" maxlength="40" value="Me" aria-label="Your name" style="width:160px"><button class="go" onclick="newTrip()">Create trip</button></div>
+<p class="mut" style="font-size:13px;margin-top:28px">Trips are kept only in this browser on this device. Nothing is sent anywhere. Back up regularly, and load a backup to move a trip to another device. Version <span id="ver"></span>.</p>
+</section>
+<section id="tripv" hidden>
+<div class="row" style="justify-content:space-between;align-items:baseline"><h1 id="tname"></h1><button class="x" onclick="leaveTrip()">Switch trip</button></div>
+<div id="closedbar"></div>
+<div id="setup"></div>
+<div id="bkbar"></div>
+<div class="tabs" role="tablist">
+<button class="tab on" data-t="add" onclick="tab('add')">Add</button><button class="tab" data-t="list" onclick="tab('list')">Entries</button><button class="tab" data-t="cash" onclick="tab('cash')">Cash</button><button class="tab" data-t="pend" onclick="tab('pend')">Pending RM</button><button class="tab" data-t="friends" onclick="tab('friends')">Travellers</button><button class="tab" data-t="rates" onclick="tab('rates')">Rates</button><button class="tab" data-t="sum" onclick="tab('sum')">Summary</button><button class="tab" data-t="set" onclick="tab('set')">Settings</button>
+</div>
+
+<section class="tp" id="tab-add">
+<div class="row"><input id="amt" class="num" inputmode="decimal" placeholder="Amount" style="font-size:24px;flex:1 1 150px" aria-label="Amount"><input id="date" type="date" aria-label="Date"></div>
+<div class="lab">Currency</div><div class="chips" id="curs"></div>
+<div class="lab">Paid with</div><div class="chips" id="pays"></div>
+<div class="row" id="payerrow" hidden><label class="mut" for="payer">Who paid</label><select id="payer"></select></div>
+<div class="row" id="inmainrow" hidden><label class="mut" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="inmain" onchange="inMainTouched=true">Already in my main tracker (left out of its file)</label></div>
+<div class="lab">Category</div><div class="chips" id="cats"></div>
+<div class="row"><input id="vendor" list="vl" maxlength="60" placeholder="Vendor (optional)" style="flex:2 1 170px"><input id="country" list="cl" maxlength="40" placeholder="Country" style="flex:1 1 110px"><input id="city" list="tl" maxlength="40" placeholder="City" style="flex:1 1 110px"></div>
+<div class="row"><input id="note" maxlength="200" placeholder="Note (optional)" style="flex:1 1 220px"></div>
+<datalist id="vl"></datalist><datalist id="cl"></datalist><datalist id="tl"></datalist>
+<div class="row" id="splitrow"><label class="mut" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="splitchk" onchange="splitOn=this.checked;splitUI()">Split with other travellers</label></div>
+<div id="kitbox" hidden><div class="lab">Shared equally by</div><div id="kitrows" class="chips"></div><p id="kitleft" class="mut" style="margin:0 0 10px"></p></div>
+<div id="splitbox" hidden><div class="row"><select id="smode" aria-label="How to split" onchange="splitUI()"><option value="equal">Equally</option><option value="amount">By amount</option><option value="percent">By percentage</option></select></div><div id="srows"></div><p id="sleft" class="mut" style="margin:4px 0 10px"></p></div>
+<div class="row"><button class="go" id="save" onclick="saveExp()">Save expense</button><button class="x" id="cancel" hidden onclick="cancelEdit()">Cancel the correction</button></div>
+<div id="msg" role="status" class="bad"></div>
+</section>
+
+<section class="tp" id="tab-list" hidden>
+<div class="row"><input id="q" placeholder="Search vendor, category, place or note" style="flex:1 1 240px" oninput="lpg=0;listUI()"><label class="mut" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="showrev" onchange="listUI()">Show reversed</label></div>
+<div id="list"></div><div class="row" id="pager"></div>
+</section>
+
+<section class="tp" id="tab-cash" hidden>
+<p class="mut" style="font-size:14px">One wallet per currency. Each cash spend costs the wallet's average rate at that date, rounded down to the sen. An ATM withdrawal without its RM makes later cash spends Pending until you key it in.</p>
+<div id="wallets"></div>
+<details><summary>Bought at a counter</summary><div class="row" style="margin-top:10px"><input type="date" id="b_date"><select id="b_cur" aria-label="Currency"></select><input id="b_amt" class="num s" inputmode="decimal" placeholder="Foreign amount"><input id="b_rm" class="num s" inputmode="decimal" placeholder="RM paid"><select id="b_acct" aria-label="Paid from"></select><input id="b_note" maxlength="200" placeholder="Note (optional)" style="flex:1 1 140px"><button class="go" onclick="cashSave('counter','b')">Save</button></div></details>
+<details><summary>ATM withdrawal</summary><div class="row" style="margin-top:10px"><input type="date" id="a_date"><select id="a_cur" aria-label="Currency"></select><input id="a_amt" class="num s" inputmode="decimal" placeholder="Foreign amount"><select id="a_acct" aria-label="Card used"></select><input id="a_rm" class="num s" inputmode="decimal" placeholder="RM (later is fine)"><input id="a_note" maxlength="200" placeholder="Note (optional)" style="flex:1 1 140px"><button class="go" onclick="cashSave('atm','a')">Save</button></div></details>
+<details><summary>Left over from an earlier trip</summary><p class="mut" style="font-size:14px;margin:6px 0">Its cost was charged to the earlier trip, so it comes in at RM 0. It lowers your own cost rate but is left out of the rate quoted to friends.</p><div class="row"><input type="date" id="l_date"><select id="l_cur" aria-label="Currency"></select><input id="l_amt" class="num s" inputmode="decimal" placeholder="Foreign amount"><input id="l_note" maxlength="200" placeholder="Note (optional)" style="flex:1 1 140px"><button class="go" onclick="cashSave('leftover','l')">Save</button></div></details>
+<details><summary>Changed one foreign currency into another</summary><p class="mut" style="font-size:14px;margin:6px 0">The notes you hand over leave at their average RM cost, and the new notes carry exactly that cost. Record any commission as its own expense.</p><div class="row"><input type="date" id="w_date"><select id="w_from" aria-label="From currency"></select><input id="w_famt" class="num s" inputmode="decimal" placeholder="Amount given"><span class="mut">into</span><select id="w_to" aria-label="To currency"></select><input id="w_tamt" class="num s" inputmode="decimal" placeholder="Amount received"><button class="go" onclick="swapSave()">Save</button></div></details>
+<h2>Kitties</h2>
+<p class="mut" style="font-size:14px">A kitty is a shared pool of notes in one currency. Members top it up, spends from it are shared equally by the members ticked, and each member's balance shows what is left of their money. Nothing is returned until you record it.</p>
+<div id="kitties"></div>
+<details><summary>Start a kitty</summary><div class="row" style="margin-top:10px"><input id="k_name" maxlength="40" placeholder="Name, for example Food kitty" style="flex:1 1 180px"><select id="k_cur" aria-label="Currency"></select></div><div class="row" id="k_mem"></div><div class="row"><button class="go" onclick="kittyAdd()">Start kitty</button></div></details>
+<h3>Cash history</h3><div id="cashlist"></div>
+</section>
+
+<section class="tp" id="tab-pend" hidden>
+<p class="mut" style="font-size:14px">Key in the RM from your statement for each foreign card charge and ATM withdrawal. Trip totals stay provisional until nothing is pending.</p>
+<div id="pendlist"></div>
+<details><summary>Confirmed figures</summary><div id="conflist" style="margin-top:8px"></div></details>
+</section>
+
+<section class="tp" id="tab-friends" hidden>
+<div id="balances"></div>
+<h3>Record a settlement</h3>
+<div class="row"><select id="s_who" aria-label="Traveller"></select><select id="s_dir" aria-label="Direction"><option value="in">received from them</option><option value="out">paid to them</option></select><input id="s_amt" class="num s" inputmode="decimal" placeholder="Amount"><select id="s_method" aria-label="Method" onchange="$('#s_rmrow').hidden=this.value!=='rm'"></select><input type="date" id="s_date"></div>
+<div class="row" id="s_rmrow" hidden><input id="s_rm" class="num s" inputmode="decimal" placeholder="RM amount"><select id="s_acct" aria-label="Account"></select></div>
+<div class="row"><input id="s_note" maxlength="200" placeholder="Note (optional)" style="flex:1 1 200px"><button class="go" onclick="settleSave()">Save settlement</button></div>
+<h3>Settlements</h3><div id="setlist"></div>
+</section>
+
+<section class="tp" id="tab-rates" hidden>
+<div class="row"><label class="mut" for="r_date">Rates as of</label><input type="date" id="r_date" onchange="ratesUI()"></div>
+<div id="rates"></div>
+<h3>Converter</h3>
+<div class="row"><input id="cv_amt" class="num s" inputmode="decimal" placeholder="Amount" oninput="convUI()"><select id="cv_cur" aria-label="Currency" onchange="convUI()"></select></div>
+<div id="conv"></div>
+<details><summary>Cash bought, up to this date</summary><div id="buys" style="margin-top:8px"></div></details>
+</section>
+
+<section class="tp" id="tab-sum" hidden>
+<div id="sum"></div>
+<h2>Backup and export</h2>
+<p class="mut" style="font-size:14px;margin:0 0 8px" id="bkinfo"></p>
+<div class="row"><button class="chip" onclick="backupNow()">Back up now</button><button class="chip" onclick="pickBackup()">Load a backup</button><button class="chip" onclick="csvNow()">Download CSV</button></div>
+<div id="closebox"></div>
+</section>
+
+<section class="tp" id="tab-set" hidden>
+<h3 style="margin-top:0">Trip details</h3>
+<div class="row"><input id="t_name" maxlength="40" aria-label="Trip name" style="flex:2 1 200px"><select id="t_kind" aria-label="Trip type"></select></div>
+<div class="row"><label class="mut" for="t_start">Starts</label><input type="date" id="t_start"><label class="mut" for="t_end">Ends</label><input type="date" id="t_end"><input id="t_budget" class="num s" inputmode="decimal" placeholder="Budget RM"></div>
+<div class="row"><label class="mut" for="t_settle">Settle debts with travellers in</label><select id="t_settle"></select><button class="go" onclick="settingsSave()">Save</button></div>
+<h3>Currencies</h3><div id="curlist"></div>
+<div class="row"><select id="c_known" aria-label="Currency to add"></select><button class="chip sm" onclick="curAdd($('#c_known').value)">Add</button><span class="mut">or another code</span><input id="c_code" maxlength="3" placeholder="Code" style="width:80px"><select id="c_dec" aria-label="Decimal places"><option value="2">2 decimals</option><option value="0">0 decimals</option><option value="1">1 decimal</option><option value="3">3 decimals</option></select><button class="chip sm" onclick="curAdd($('#c_code').value,$('#c_dec').value)">Add</button></div>
+<h3>Categories</h3><div id="catlist"></div>
+<h3>Payment methods</h3><p class="mut" style="font-size:14px;margin:0">Cards and accounts that pay in RM or are charged in foreign currency. Cash is handled under Cash.</p><div id="acctlist"></div>
+<h3>Travellers</h3><div id="travlist"></div>
+<h3>Change history</h3><details><summary>Show the latest changes</summary><div id="hist" style="margin-top:8px"></div></details>
+</section>
+</section>
+</main>
+<script src="engine.js"></script><script src="app.js"></script><script src="device.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let inMainTouched=false,kitSel={},S=null,curTab='add',cur='',curPicked=false,pay='',cat=0,editing=0,splitOn=false,sel={},val={},lpg=0;
+const lab=c=>c==='MYR'?'RM':c;
+const dec=c=>c==='RM'||c==='MYR'?2:(S&&S.dec[c]!=null?S.dec[c]:2);
+function fm(v,c){if(v==null)return 'Pending';const d=dec(c);return (v<0?'-':'')+lab(c)+' '+(Math.abs(v)/10**d).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
+const rm=v=>fm(v,'MYR');
+const foreign=()=>Object.keys(S.dec).filter(c=>c!=='MYR');
+const tname=id=>{const t=S.travellers.find(x=>x.id===id);return t?t.name:'?'};
+const meId=()=>S.travellers.find(t=>t.is_me).id;
+const others=()=>S.travellers.filter(t=>!t.is_me);
+function calc(s,d){
+  s=String(s||'').normalize('NFKC').trim().replace(/^=/,'').replace(/[,\s]/g,'').replace(/[x×]/gi,'*').replace(/÷/g,'/');
+  if(!s||!/^[\d.+\-*/()]+$/.test(s))return NaN;
+  let i=0;
+  const num=()=>{const m=/^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));if(!m)throw 0;i+=m[0].length;return parseFloat(m[0])};
+  const atom=()=>{if(s[i]==='('){i++;const v=expr();if(s[i++]!==')')throw 0;return v}if(s[i]==='-'){i++;return -atom()}return num()};
+  const term=()=>{let v=atom();while(s[i]==='*'||s[i]==='/'){const o=s[i++],r=atom();if(o==='/'&&r===0)throw 0;v=o==='*'?v*r:v/r}return v};
+  const expr=()=>{let v=term();while(s[i]==='+'||s[i]==='-'){const o=s[i++],r=term();v=o==='+'?v+r:v-r}return v};
+  try{const v=expr();if(i!==s.length||!isFinite(v))return NaN;const f=10**(d==null?2:d);return Math.sign(v)*Math.floor(Math.abs(v)*f+1e-7)/f}catch(e){return NaN}
+}
+const amtStr=(s,d)=>{const v=calc(s,d);return isNaN(v)?'':v.toFixed(d)};
+const isFormula=s=>!/^\s*\d+(\.\d+)?\s*$/.test(String(s||'').normalize('NFKC').replace(/,/g,''));
+document.addEventListener('input',e=>{const el=e.target;if(el.classList&&el.classList.contains('num')){const v=el.value.normalize('NFKC').replace(/[^0-9.+\-*\/()=,xX×÷ ]/g,'');if(v!==el.value)el.value=v}});
+
+async function load(){
+  S=await get('/api/state');
+  if(S.no_trip)return picker();
+  $('#pick').hidden=true;$('#tripv').hidden=false;render();
+}
+function picker(){
+  $('#pick').hidden=false;$('#tripv').hidden=true;$('#bal').innerHTML='';
+  $('#nt_kind').innerHTML=S.kinds.map(k=>`<option>${esc(k)}</option>`).join('');
+  $('#triplist').innerHTML=S.trips.map(t=>`<div class="item"><div><b>${esc(t.name)}</b> <small>${esc(t.kind)}${t.start_date?' · '+t.start_date+(t.end_date?' to '+t.end_date:''):''} · ${t.status==='closed'?'closed':'open'}</small></div><div><button class="chip sm" onclick="openTrip('${esc(t.file)}')">Open</button><br><button class="x" onclick="removeTrip('${esc(t.file)}')">remove from this device</button></div></div>`).join('')||'<p class="mut">No trips on this device yet. Create one, or load a backup.</p>';
+  $('#ver').textContent=VERSION_TEXT;
+}
+async function newTrip(){
+  const b={name:$('#nt_name').value,kind:$('#nt_kind').value,start_date:$('#nt_start').value,end_date:$('#nt_end').value,budget:$('#nt_budget').value?amtStr($('#nt_budget').value,2):'',me:$('#nt_me').value};
+  if($('#nt_budget').value&&!b.budget){alert('The budget must be a number.');return}
+  if(await post('/api/trip_new',b)){curTab='set';load().then(()=>tab('set'))}
+}
+async function openTrip(f){if(await post('/api/trip_open',{file:f}))load()}
+async function leaveTrip(){if(await post('/api/trip_leave',{}))load()}
+
+function render(){
+  const t=S.trip,L=S.L;
+  document.title=t.name+' · Trip tracker';
+  $('#tname').textContent=t.name;
+  backupBar();
+  const m=S.meta||{};$('#bkinfo').textContent=(m.last_backup_at?'Last backup '+m.last_backup_at.replace('T',' ')+'. ':'No backup yet. ')+'Each backup holds the whole trip so far, one file per day.';
+  $('#closedbar').innerHTML=t.status==='closed'?'<div class="box"><b>This trip is closed.</b> <span class="mut">Totals are final. Reopen it under Summary to make changes.</span></div>':'';
+  const steps=[[foreign().length,'Add the foreign currencies of this trip.'],[S.categories.length,'Add your expense categories, such as Food, Transport, Hotel and Bank and FX fees.'],[S.accounts.length,'Add the cards and accounts you will pay with.'],[others().length,'Add the people travelling with you, if you will split bills. This step is optional.']];
+  $('#setup').innerHTML=steps.slice(0,3).every(s=>s[0])?'':`<div class="box"><b>First time setup</b><ol style="margin:8px 0 10px;padding-left:22px">${steps.map(s=>`<li style="${s[0]?'color:var(--mut);text-decoration:line-through':''}">${s[1]}</li>`).join('')}</ol><button class="chip" onclick="tab('set')">Open Settings</button></div>`;
+  const W=L.wallets;
+  $('#bal').innerHTML=Object.keys(W).map(c=>`<span><span class="mut">${esc(c)} cash</span><br><b>${fm(W[c].amt,c)}</b>${W[c].pending?' <small class="warn">RM pending</small>':''}</span>`).join('')
+    +`<span><span class="mut">${t.status==='closed'?'Trip total':'Trip total if closed today'}</span><br><b>${rm(L.totals.total)}</b></span>`
+    +(L.pending.count?`<button class="x" style="text-decoration:none" onclick="tab('pend')"><span class="mut">Pending</span><br><b class="warn">${L.pending.count}</b></button>`:'');
+  document.querySelector('.tab[data-t=pend]').textContent='Pending RM'+(L.pending.count?' ('+L.pending.count+')':'');
+  $('#bal').insertAdjacentHTML('beforeend',backupMark());
+  if(!curPicked||!(cur in S.dec))cur=L.settle||foreign()[0]||'MYR';
+  if(!pay)pay='cash';
+  if(!$('#date').value)$('#date').value=S.today;
+  ['#date','#b_date','#a_date','#l_date','#w_date','#s_date'].forEach(s=>{$(s).max=S.max_date;if(!$(s).value)$(s).value=S.today});
+  if(!$('#r_date').value)$('#r_date').value=S.today;
+  addUI();listUI();cashUI();pendUI();friendsUI();sumUI();setUI();if(curTab==='rates')ratesUI();
+}
+function tab(t){curTab=t;document.querySelectorAll('.tp').forEach(p=>p.hidden=p.id!=='tab-'+t);document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t));if(t==='rates')ratesUI()}
+
+/* ---------- Add ---------- */
+function addUI(){
+  const C=['MYR',...foreign()];
+  $('#curs').innerHTML=C.map(c=>`<button class="chip${c===cur?' on':''}" onclick="cur='${c}';curPicked=true;if(kitNow()&&kitNow().currency!=='${c}')pay='cash';addUI()">${esc(lab(c))}</button>`).join('');
+  const P=[['cash','Cash'],...S.accounts.map(a=>['acct:'+a.id,a.name]),...S.kitties.map(k=>['kitty:'+k.id,k.name+' kitty'])].concat(others().length?[['other','Someone else']]:[]);
+  if(!P.some(p=>p[0]===pay))pay='cash';
+  const K=kitNow();if(K&&cur!==K.currency)cur=K.currency;
+  $('#pays').innerHTML=P.map(p=>`<button class="chip${p[0]===pay?' on':''}" onclick="pay='${p[0]}';addUI()">${esc(p[1])}</button>`).join('');
+  $('#payerrow').hidden=pay!=='other';
+  $('#inmainrow').hidden=!pay.startsWith('acct:');if(!inMainTouched)$('#inmain').checked=!!(S.trip.start_date&&$('#date').value&&$('#date').value<S.trip.start_date);
+  const pv=$('#payer').value;$('#payer').innerHTML=others().map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');if(pv)$('#payer').value=pv;
+  $('#cats').innerHTML=S.categories.map(c=>`<button class="chip${c.id===cat?' on':''}" onclick="cat=${c.id};addUI()">${esc(c.name)}</button>`).join('')||'<span class="mut">No categories yet. Add them under Settings.</span>';
+  $('#vl').innerHTML=S.sug.vendor.map(v=>`<option value="${esc(v)}">`).join('');
+  $('#cl').innerHTML=S.sug.country.map(v=>`<option value="${esc(v)}">`).join('');
+  $('#tl').innerHTML=S.sug.city.map(v=>`<option value="${esc(v)}">`).join('');
+  $('#amt').placeholder='Amount ('+lab(cur)+')';
+  $('#splitrow').hidden=!others().length||!!K;if(!others().length||K)splitOn=false;$('#splitchk').checked=splitOn;
+  $('#kitbox').hidden=!K;
+  if(K){if(!Object.keys(kitSel).length)K.members.forEach(m=>kitSel[m]=true);
+    $('#kitrows').innerHTML=K.members.map(m=>`<label class="chip sm${kitSel[m]?' on':''}" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" ${kitSel[m]?'checked':''} onchange="kitSel[${m}]=this.checked;addUI()" style="margin:0">${esc(tname(m))}</label>`).join('');kitLeft()}
+  splitUI();
+}
+function kitNow(){return pay.startsWith('kitty:')?S.kitties.find(k=>k.id===+pay.split(':')[1]):null}
+function kitLeft(){const K=kitNow();if(!K)return;const n=K.members.filter(m=>kitSel[m]).length,t=calc($('#amt').value,dec(cur));$('#kitleft').textContent=!n?'Tick at least one member.':isNaN(t)?'':`About ${fm(Math.floor(t*10**dec(cur)/n),cur)} each.`}
+function splitUI(){
+  $('#splitbox').hidden=!splitOn;if(!splitOn)return;
+  const mode=$('#smode').value,d=dec(cur),T=S.travellers;
+  if(!Object.keys(sel).length)T.forEach(t=>sel[t.id]=true);
+  $('#srows').innerHTML=T.map(t=>`<div class="row"><label style="display:inline-flex;gap:6px;align-items:center;min-width:150px"><input type="checkbox" ${sel[t.id]?'checked':''} onchange="sel[${t.id}]=this.checked;splitUI()">${esc(t.name)}</label>${mode!=='equal'&&sel[t.id]?`<input class="num s" inputmode="decimal" value="${esc(val[t.id]||'')}" placeholder="${mode==='percent'?'%':lab(cur)}" aria-label="Share of ${esc(t.name)}" oninput="val[${t.id}]=this.value;splitLeft()">`:''}</div>`).join('');
+  splitLeft();
+}
+function splitLeft(){
+  const mode=$('#smode').value,d=dec(cur),ids=S.travellers.filter(t=>sel[t.id]).map(t=>t.id),tot=calc($('#amt').value,d);
+  let msg='';
+  if(!ids.length)msg='Tick at least one person.';
+  else if(mode==='equal')msg=isNaN(tot)?'':`About ${fm(Math.floor(tot*10**d/ids.length),cur)} each. Any leftover goes to whoever paid.`;
+  else if(mode==='percent'){const s=ids.reduce((a,i)=>a+(parseFloat(val[i])||0),0);msg=`Total ${Math.round(s*100)/100}%`+(Math.abs(s-100)<1e-9?'':' (must be 100%)')}
+  else{const s=ids.reduce((a,i)=>a+(calc(val[i],d)||0),0);msg=isNaN(tot)?'Enter the bill amount first.':'Left to assign: '+fm(Math.round((tot-s)*10**d),cur)}
+  $('#sleft').textContent=msg;
+}
+$('#date').addEventListener('change',()=>{if(!inMainTouched&&S&&!S.no_trip)addUI()});
+$('#amt').addEventListener('input',()=>{if(splitOn)splitLeft();kitLeft()});
+async function saveExp(){
+  const d=dec(cur),raw=$('#amt').value,amount=amtStr(raw,d);
+  if(!amount||+amount<=0||!cat){$('#msg').textContent='Enter an amount above zero and pick a category.';return}
+  let note=$('#note').value;if(isFormula(raw))note=(note?note+' · ':'')+'Formula: '+raw.replace(/^=/,'').replace(/\s/g,'');
+  const b={date:$('#date').value,currency:cur,amount,category_id:cat,vendor:$('#vendor').value,country:$('#country').value,city:$('#city').value,note};
+  const K=kitNow();
+  if(pay==='cash')b.pay='cash';else if(pay==='other'){b.pay='other';b.payer_id=+$('#payer').value}else if(K){b.pay='kitty';b.kitty_id=K.id;b.members=K.members.filter(m=>kitSel[m])}else{b.pay='account';b.account_id=+pay.split(':')[1];b.in_main=$('#inmain').checked}
+  if(splitOn){const mode=$('#smode').value,ids=S.travellers.filter(t=>sel[t.id]).map(t=>t.id);
+    b.split={mode,items:ids.map(i=>({traveller_id:i,value:mode==='amount'?amtStr(val[i],d):mode==='percent'?String(val[i]||'').trim():null}))}}
+  if(editing){const r=prompt('Reason for this correction (required)');if(!r||!r.trim())return;b.id=editing;b.reason=r}
+  if(!await post(editing?'/api/expense_correct':'/api/expense',b))return;
+  cancelEdit(true);await load();
+}
+function cancelEdit(keep){editing=0;kitSel={};inMainTouched=false;$('#msg').textContent='';['#amt','#vendor','#note'].forEach(s=>$(s).value='');if(!keep){$('#country').value='';$('#city').value=''}sel={};val={};splitOn=false;$('#save').textContent='Save expense';$('#cancel').hidden=true;if(S&&!S.no_trip)addUI()}
+function editExp(id){
+  const e=S.expenses.find(x=>x.id===id);if(!e)return;
+  cancelEdit();editing=id;inMainTouched=true;$('#inmain').checked=!!e.in_main;cur=e.currency;curPicked=true;cat=e.category_id;pay=e.pay==='cash'?'cash':e.pay==='other'?'other':e.pay==='kitty'?'kitty:'+e.kitty_id:'acct:'+e.account_id;
+  $('#amt').value=(e.amount/10**dec(e.currency)).toFixed(dec(e.currency));$('#date').value=e.date;['vendor','country','city','note'].forEach(k=>$('#'+k).value=e[k]||'');
+  if(e.pay==='other'){addUI();$('#payer').value=e.payer_id}
+  const me=meId();
+  if(e.pay==='kitty'){kitSel={};e.shares.forEach(s=>kitSel[s.traveller_id]=true)}
+  else if(e.shares.length>1||(e.shares.length===1&&e.shares[0].traveller_id!==me)){splitOn=true;$('#smode').value='amount';sel={};val={};e.shares.forEach(s=>{sel[s.traveller_id]=true;val[s.traveller_id]=(s.share/10**dec(e.currency)).toFixed(dec(e.currency))})}
+  $('#save').textContent='Save correction';$('#cancel').hidden=false;addUI();tab('add');scrollTo(0,0);
+}
+async function rev(kind,id){const r=prompt('Reason for reversing this entry (required)');if(!r||!r.trim())return;if(await post('/api/reverse',{kind,id,reason:r}))load()}
+
+/* ---------- Entries ---------- */
+function payLabel(e){return e.pay==='cash'?'Cash':e.pay==='account'?esc(e.acct||'Account'):e.pay==='kitty'?esc(e.kitty)+' kitty':'Paid by '+esc(e.payer)}
+function shareText(e){const me=meId();if(e.shares.length===1&&e.shares[0].traveller_id===me)return '';return (e.pay==='kitty'?' · Shared by: ':' · Split: ')+e.shares.map(s=>esc(tname(s.traveller_id))+' '+fm(s.share,e.currency)).join(', ')}
+function listUI(){
+  const q=$('#q').value.trim().toLowerCase(),showRev=$('#showrev').checked,closed=S.trip.status==='closed';
+  const L=S.expenses.filter(e=>(showRev||!e.reversed)&&(!q||[e.vendor,e.cat,e.country,e.city,e.note].join(' ').toLowerCase().includes(q)));
+  const size=30,pages=Math.max(1,Math.ceil(L.length/size));if(lpg>=pages)lpg=pages-1;
+  $('#list').innerHTML=L.slice(lpg*size,lpg*size+size).map(e=>{const v=e.res||{},r=!!e.reversed;
+    const my=r?'':v.pending?'<small class="warn">RM pending</small>':`<small class="mut">My share ${rm(v.my_rm)}</small>`;
+    return `<div class="item${r?' rev':''}"><div><span class="${r?'t':''}">#${e.id} ${esc(e.cat)}${e.vendor?' · '+esc(e.vendor):''}</span>${e.replaces_id?` <small>(corrects #${e.replaces_id})</small>`:''}<br><small>${e.date} · ${payLabel(e)}${e.country||e.city?' · '+esc([e.country,e.city].filter(Boolean).join(' / ')):''}${shareText(e)}${e.note?' · '+esc(e.note):''}${r?' · Reversed: '+esc(e.reversed):''}</small></div><div><span class="${r?'t':''}">${fm(e.amount,e.currency)}</span><br>${my}${!r&&e.pay==='account'?`<br><small class="mut">${e.in_main?'Already in main tracker':'Not in main tracker yet'}</small>${closed?'':`<button class="x" onclick="inMain('expense',${e.id},${e.in_main?0:1})">change</button>`}`:''}${!r&&!closed?`<br><button class="x" onclick="editExp(${e.id})">edit</button><button class="x" onclick="rev('expense',${e.id})">reverse</button>`:''}</div></div>`}).join('')||'<p class="mut">No entries yet.</p>';
+  $('#pager').innerHTML=L.length>size?`<button class="chip sm" ${lpg?'':'disabled'} onclick="lpg--;listUI()">Previous</button><span class="mut">Page ${lpg+1} of ${pages}</span><button class="chip sm" ${lpg+1<pages?'':'disabled'} onclick="lpg++;listUI()">Next</button>`:'';
+}
+
+/* ---------- Cash ---------- */
+const kindName={counter:'Bought at a counter',atm:'ATM withdrawal',leftover:'Left over from an earlier trip',swap:'Changed from'};
+function rateText(rmv,amt,c){if(rmv==null||!amt)return '';const per=rmv/100/(amt/10**dec(c));let b=1;while(per*b<1&&b<1e6)b*=10;return `${lab(c)} ${b.toLocaleString('en-US')} = RM ${(per*b).toFixed(per*b<10?4:2)}`}
+function cashUI(){
+  const F=foreign(),opts=F.map(c=>`<option>${esc(c)}</option>`).join(''),acc='<option value="">Account (optional)</option>'+S.accounts.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');
+  ['#b_cur','#a_cur','#l_cur','#w_from','#w_to','#cv_cur'].forEach(s=>{const v=$(s).value;$(s).innerHTML=s==='#cv_cur'?'<option>MYR</option>'+opts:opts;if(v)$(s).value=v});
+  if(F.length>1&&$('#w_to').value===$('#w_from').value)$('#w_to').value=F.find(c=>c!==$('#w_from').value);
+  ['#b_acct','#a_acct'].forEach(s=>{const v=$(s).value;$(s).innerHTML=acc;if(v)$(s).value=v});
+  const W=S.L.wallets;
+  $('#wallets').innerHTML=F.length?`<table><tr><th>Currency</th><th>Notes held</th><th>RM cost of notes</th><th>Your cost rate</th></tr>${F.map(c=>{const w=W[c]||{amt:0,rm:0,pending:false};return `<tr><td>${esc(c)}</td><td>${fm(w.amt,c)}</td><td>${w.pending?'<span class="warn">Pending</span>':rm(w.rm)}</td><td>${w.pending||!w.amt?'':rateText(w.rm,w.amt,c)}</td></tr>`}).join('')}</table>`:'<p class="mut">Add a foreign currency under Settings first.</p>';
+  const closed=S.trip.status==='closed';
+  kittyUI(closed);
+  $('#cashlist').innerHTML=S.cash.map(x=>{const r=!!x.reversed,v=x.res||{};
+    const what=x.kind==='swap'?`Changed ${fm(x.from_amount,x.from_currency)} into ${fm(x.amount,x.currency)}`:`${kindName[x.kind]}: ${fm(x.amount,x.currency)}`;
+    const rmv=r?'':v.pending?'<small class="warn">RM pending</small>':`<small class="mut">${rm(v.rm)} · ${rateText(v.rm,x.amount,x.currency)}</small>`;
+    return `<div class="item${r?' rev':''}"><div><span class="${r?'t':''}">C#${x.id} ${what}</span><br><small>${x.date}${x.acct?' · '+esc(x.acct):''}${x.note?' · '+esc(x.note):''}${r?' · Reversed: '+esc(x.reversed):''}</small></div><div>${rmv}${!r&&!closed?`<br><button class="x" onclick="rev('cash_in',${x.id})">reverse</button>`:''}${!r&&(x.kind==='counter'||x.kind==='atm')?`<br><small class="mut">${x.in_main?'Already in main tracker':'Not in main tracker yet'}</small>${closed?'':`<button class="x" onclick="inMain('cash_in',${x.id},${x.in_main?0:1})">change</button>`}`:''}</div></div>`}).join('')||'<p class="mut">No cash recorded yet.</p>';
+}
+function kittyUI(closed){
+  const kv=$('#k_cur').value;$('#k_cur').innerHTML=foreign().map(c=>`<option>${esc(c)}</option>`).join('');if(kv)$('#k_cur').value=kv;
+  $('#k_mem').innerHTML='<span class="mut">Members:</span> <span class="tag">'+esc(tname(meId()))+' (you)</span>'+others().map(t=>`<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" class="kmem" value="${t.id}" checked>${esc(t.name)}</label>`).join('');
+  const tot=(kid,f)=>{const o={};S.kitty_moves.filter(x=>!x.reversed&&x.kitty_id===kid&&f(x)).forEach(x=>o[x.traveller_id]=(o[x.traveller_id]||0)+x.amount);return o};
+  $('#kitties').innerHTML=S.kitties.map(k=>{const st=k.state,c=k.currency,put=tot(k.id,x=>x.kind==='topup'),back=tot(k.id,x=>x.kind==='return'),spent={};
+    S.expenses.filter(e=>!e.reversed&&e.pay==='kitty'&&e.kitty_id===k.id).forEach(e=>e.shares.forEach(s=>spent[s.traveller_id]=(spent[s.traveller_id]||0)+s.share));
+    const my=st.stake,me=meId();
+    const rows=k.members.map(m=>{const b=st.members[m]||0;return `<tr><td>${esc(tname(m))}${m===me?' (you)':''}</td><td>${fm(put[m]||0,c)}</td><td>${fm(spent[m]||0,c)}</td><td>${fm(back[m]||0,c)}</td><td class="${b<0?'bad':''}">${fm(b,c)}</td></tr>`}).join('');
+    const nonm=S.travellers.filter(t=>!k.members.includes(t.id));
+    return `<div class="box"><div class="row" style="justify-content:space-between"><b>${esc(k.name)} kitty</b><span>Notes in the kitty <b>${fm(st.notes,c)}</b></span></div>
+      <table><tr><th>Member</th><th>Put in</th><th>Share of spending</th><th>Taken back</th><th>Balance</th></tr>${rows}</table>
+      <p class="mut" style="font-size:14px;margin:8px 0">${my.amt>0?`Your balance of ${fm(my.amt,c)} cost you ${my.pending?'an amount still pending':rm(my.rm)}.`:my.amt<0?`You have spent ${fm(-my.amt,c)} more than you put in. It is valued at ${my.pending?'a rate still pending':rm(-my.rm)} until you top up.`:'You have nothing left in this kitty.'} A negative balance means that member has used other members' money.</p>
+      ${closed?'':`<div class="row"><select id="km_who_${k.id}" aria-label="Member">${k.members.map(m=>`<option value="${m}">${esc(tname(m))}</option>`).join('')}</select><select id="km_kind_${k.id}" aria-label="Top-up or return"><option value="topup">put in</option><option value="return">took back</option></select><input id="km_amt_${k.id}" class="num s" inputmode="decimal" placeholder="Amount (${esc(c)})"><input type="date" id="km_date_${k.id}" value="${S.today}" max="${S.max_date}"><button class="go" onclick="kittyMove(${k.id})">Save</button></div>
+      ${nonm.length?`<div class="row"><select id="km_add_${k.id}" aria-label="Traveller to add">${nonm.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select><button class="chip sm" onclick="kittyMember(${k.id})">Add to this kitty</button></div>`:''}`}
+      <details><summary>Top-ups and returns</summary>${S.kitty_moves.filter(x=>x.kitty_id===k.id).map(x=>{const r=!!x.reversed,v=x.res||{};return `<div class="item${r?' rev':''}"><div><span class="${r?'t':''}">K#${x.id} ${esc(x.name)} ${x.kind==='topup'?'put in':'took back'}</span><br><small>${x.date}${x.note?' · '+esc(x.note):''}${r?' · Reversed: '+esc(x.reversed):''}</small></div><div>${fm(x.amount,c)}${!r&&v.over?'<br><small class="bad">More than the balance</small>':''}${!r&&x.traveller_id===me&&v.rm!=null?`<br><small class="mut">${rm(v.rm)}</small>`:''}${!r&&!closed?`<br><button class="x" onclick="rev('kitty_move',${x.id})">reverse</button>`:''}</div></div>`}).join('')||'<p class="mut">None yet.</p>'}</details></div>`}).join('')||'<p class="mut">No kitty yet.</p>';
+}
+async function kittyAdd(){
+  const b={name:$('#k_name').value,currency:$('#k_cur').value,members:[...document.querySelectorAll('.kmem:checked')].map(x=>+x.value)};
+  if(await post('/api/kitty_add',b)){$('#k_name').value='';load()}
+}
+async function kittyMove(id){
+  const k=S.kitties.find(x=>x.id===id),b={kitty_id:id,traveller_id:+$('#km_who_'+id).value,kind:$('#km_kind_'+id).value,amount:amtStr($('#km_amt_'+id).value,dec(k.currency)),date:$('#km_date_'+id).value};
+  if(!b.amount){alert('Enter the amount.');return}
+  if(await post('/api/kitty_move',b))load();
+}
+async function kittyMember(id){if(await post('/api/kitty_member',{kitty_id:id,traveller_id:+$('#km_add_'+id).value}))load()}
+async function cashSave(kind,p){
+  const c=$('#'+p+'_cur').value,b={kind,date:$('#'+p+'_date').value,currency:c,amount:amtStr($('#'+p+'_amt').value,dec(c)),note:($('#'+p+'_note')||{}).value||''};
+  if(!c){alert('Add a foreign currency under Settings first.');return}
+  if(!b.amount){alert('Enter the foreign amount.');return}
+  if(kind==='counter'||kind==='atm'){b.rm=$('#'+p+'_rm').value?amtStr($('#'+p+'_rm').value,2):'';b.account_id=$('#'+p+'_acct').value?+$('#'+p+'_acct').value:null;if(kind==='counter'&&!b.rm){alert('Enter the RM you paid.');return}}
+  if(await post('/api/cash',b)){['_amt','_rm','_note'].forEach(k=>{const el=$('#'+p+k);if(el)el.value=''});load()}
+}
+async function swapSave(){
+  const f=$('#w_from').value,t=$('#w_to').value,b={date:$('#w_date').value,from_currency:f,to_currency:t,from_amount:amtStr($('#w_famt').value,dec(f)),to_amount:amtStr($('#w_tamt').value,dec(t))};
+  if(!b.from_amount||!b.to_amount){alert('Enter both amounts.');return}
+  if(await post('/api/swap',b)){$('#w_famt').value='';$('#w_tamt').value='';load()}
+}
+
+/* ---------- Pending RM ---------- */
+function pendUI(){
+  const closed=S.trip.status==='closed',L=S.L;
+  const cards=S.expenses.filter(e=>!e.reversed&&e.pay==='account'&&e.currency!=='MYR'&&e.confirmed==null);
+  const atms=S.cash.filter(x=>!x.reversed&&x.kind==='atm'&&x.rm_sen==null&&x.confirmed==null);
+  const inp=(k,id)=>closed?'':`<input id="pf_${k}_${id}" class="num s" inputmode="decimal" placeholder="RM"><button class="chip sm" onclick="confirmRm('${k}',${id})">Save</button>`;
+  let h=cards.map(e=>`<div class="item"><div>#${e.id} ${esc(e.cat)}${e.vendor?' · '+esc(e.vendor):''}<br><small>${e.date} · ${esc(e.acct||'')}${shareText(e)}</small></div><div>${fm(e.amount,e.currency)}<br>${inp('expense',e.id)}</div></div>`).join('')
+   +atms.map(x=>`<div class="item"><div>C#${x.id} ATM withdrawal<br><small>${x.date}${x.acct?' · '+esc(x.acct):''}</small></div><div>${fm(x.amount,x.currency)}<br>${inp('cash_in',x.id)}</div></div>`).join('');
+  const other=[];
+  if(L.pend_items.length)other.push(`${L.pend_items.length} shared ${L.pend_items.length===1?'bill':'bills'} in another currency cannot be turned into ${esc(L.settle||'the settlement currency')} yet. ${esc(L.pend_items[0].why)}`);
+  const nonly=L.pending.count-cards.length-atms.length-L.pend_items.length;
+  if(nonly>0&&!h)other.push('Some cash spends and settlements are pending because an earlier ATM withdrawal or card charge has no RM yet, or because a friend paid in a currency you have not bought yet.');
+  $('#pendlist').innerHTML=(h||'<p>Nothing is waiting for an RM figure from a statement.</p>')+other.map(x=>`<p class="warn" style="font-size:14px">${x}</p>`).join('');
+  const done=S.expenses.filter(e=>!e.reversed&&e.confirmed!=null).map(e=>({k:'expense',id:e.id,t:`#${e.id} ${esc(e.cat)}${e.vendor?' · '+esc(e.vendor):''}`,d:e.date,a:fm(e.amount,e.currency),r:e.confirmed}))
+   .concat(S.cash.filter(x=>!x.reversed&&x.kind==='atm'&&(x.confirmed!=null||x.rm_sen!=null)).map(x=>({k:'cash_in',id:x.id,t:`C#${x.id} ATM withdrawal`,d:x.date,a:fm(x.amount,x.currency),r:x.confirmed!=null?x.confirmed:x.rm_sen})));
+  $('#conflist').innerHTML=done.map(x=>`<div class="item"><div>${x.t}<br><small>${x.d} · ${x.a}</small></div><div>${rm(x.r)}${closed?'':`<br><button class="x" onclick="reconfirm('${x.k}',${x.id})">change</button>`}</div></div>`).join('')||'<p class="mut">None yet.</p>';
+}
+async function confirmRm(k,id){const v=amtStr($(`#pf_${k}_${id}`).value,2);if(!v||+v<=0){alert('Enter the RM amount from your statement.');return}if(await post('/api/confirm',{kind:k,id,rm:v}))load()}
+async function reconfirm(k,id){const v=prompt('The corrected RM amount');if(!v)return;const r=prompt('Reason for changing it (required)');if(!r||!r.trim())return;if(await post('/api/confirm',{kind:k,id,rm:amtStr(v,2),reason:r}))load()}
+
+/* ---------- Travellers ---------- */
+function friendsUI(){
+  const O=others(),L=S.L,Sc=L.settle,closed=S.trip.status==='closed';
+  if(!O.length){$('#balances').innerHTML='<p class="mut">Add the people travelling with you under Settings to split bills and track who owes whom.</p>'}
+  else $('#balances').innerHTML=(Sc?`<p class="mut" style="font-size:14px">Balances are kept in ${esc(Sc)}. A shared bill in another currency is turned into ${esc(Sc)} through its RM, at the ${esc(Sc)} rate you quote to friends.</p>`:'<p class="warn">Choose the settlement currency under Settings.</p>')
+   +O.map(t=>{const p=L.pools[t.id]||{amt:0,rm:0,pending:false},pi=L.pend_items.filter(x=>x.traveller_id===t.id);
+     const line=p.amt>0?`${esc(t.name)} owes you <b>${fm(p.amt,Sc)}</b>`:p.amt<0?`You owe ${esc(t.name)} <b>${fm(-p.amt,Sc)}</b>`:`${esc(t.name)} and you are settled`;
+     return `<div class="item"><div>${line}${p.pending&&p.amt?' <small class="warn">(RM still pending)</small>':''}${pi.length?`<br><small class="warn">Plus ${pi.map(x=>fm(Math.abs(x.amount),x.currency)+(x.amount>0?' owed to you':' you owe')).join(', ')} not converted yet</small>`:''}</div><div><small class="mut">${p.pending||!p.amt?'':'Booked at '+rm(Math.abs(p.rm))}</small></div></div>`}).join('');
+  const sv=$('#s_who').value;$('#s_who').innerHTML=O.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');if(sv)$('#s_who').value=sv;
+  const mv=$('#s_method').value;$('#s_method').innerHTML=`<option value="cash">in ${esc(Sc||'foreign')} cash</option><option value="rm">in RM</option>`;if(mv)$('#s_method').value=mv;$('#s_rmrow').hidden=$('#s_method').value!=='rm';
+  $('#s_amt').placeholder='Amount ('+(Sc||'?')+')';
+  const av=$('#s_acct').value;$('#s_acct').innerHTML='<option value="">Account (optional)</option>'+S.accounts.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');if(av)$('#s_acct').value=av;
+  $('#setlist').innerHTML=S.settlements.map(x=>{const r=!!x.reversed,v=x.res||{};
+    return `<div class="item${r?' rev':''}"><div><span class="${r?'t':''}">S#${x.id} ${x.direction==='in'?'Received from':'Paid to'} ${esc(x.name)}</span><br><small>${x.date} · ${x.method==='cash'?'in cash':'in RM, '+rm(x.rm_sen)}${x.note?' · '+esc(x.note):''}${r?' · Reversed: '+esc(x.reversed):''}</small></div><div>${fm(x.amount,Sc)}<br>${r?'':v.over?'<small class="bad">More than owed</small>':v.fx==null?'<small class="warn">RM pending</small>':v.fx?`<small class="mut">Difference ${rm(v.fx)}</small>`:''}${!r&&!closed?`<br><button class="x" onclick="rev('settlement',${x.id})">reverse</button>`:''}</div></div>`}).join('')||'<p class="mut">No settlements yet.</p>';
+}
+async function settleSave(){
+  const Sc=S.L.settle,b={traveller_id:+$('#s_who').value,direction:$('#s_dir').value,amount:amtStr($('#s_amt').value,dec(Sc)),method:$('#s_method').value,date:$('#s_date').value,note:$('#s_note').value};
+  if(!b.amount){alert('Enter the amount.');return}
+  if(b.method==='rm'){b.rm=amtStr($('#s_rm').value,2);b.account_id=$('#s_acct').value?+$('#s_acct').value:null;if(!b.rm){alert('Enter the RM amount.');return}}
+  if(await post('/api/settle',b)){['#s_amt','#s_rm','#s_note'].forEach(s=>$(s).value='');load()}
+}
+
+/* ---------- Rates ---------- */
+let R=null;
+async function ratesUI(){
+  if(!$('#r_date').value)return;
+  try{R=await get('/api/rates?date='+$('#r_date').value)}catch(e){$('#rates').innerHTML='<p class="bad">'+esc(e.message)+'</p>';return}
+  const F=foreign(),Q=R.quoted,W=R.wallets;
+  const per=c=>Q[c]&&Q[c].amt?Q[c].rm/100/(Q[c].amt/10**dec(c)):null;
+  const blk=p=>{let b=1;while(p*b<1&&b<1e6)b*=10;return b};
+  const rows=F.map(c=>{const p=per(c),w=W[c],cp=w&&!w.pending&&w.amt>0?w.rm/100/(w.amt/10**dec(c)):null;
+    if(!p)return `<tr><td>${esc(c)}</td><td colspan="3" class="mut">No purchase yet</td></tr>`;
+    const b=blk(p);return `<tr><td>${esc(c)}</td><td>${c} ${b.toLocaleString('en-US')} = RM ${(p*b).toFixed(2)}</td><td>RM 1 = ${c} ${(1/p).toLocaleString('en-US',{maximumFractionDigits:2})}</td><td class="mut">${cp?c+' '+b.toLocaleString('en-US')+' = RM '+(cp*b).toFixed(2):w&&w.pending?'pending':'none held'}</td></tr>`}).join('');
+  const pend=R.buys.filter(x=>x.kind==='atm'&&x.rm==null);
+  let cross='';
+  const Fq=F.filter(c=>per(c));
+  for(let i=0;i<Fq.length;i++)for(let j=0;j<Fq.length;j++){if(i===j)continue;const a=Fq[i],b=Fq[j],pa=per(a),pb=per(b),k=blk(pa);cross+=`<div class="cl"><span>${a} ${k.toLocaleString('en-US')}</span><span>${b} ${(pa*k/pb).toLocaleString('en-US',{maximumFractionDigits:dec(b)})}</span></div>`}
+  $('#rates').innerHTML=F.length?`<p class="mut" style="font-size:14px">The quoted rate uses only cash bought for this trip: counter purchases, confirmed ATM withdrawals and currency swaps. Leftover notes at RM 0 are left out. Your cost rate includes them.</p><table><tr><th>Currency</th><th>Quoted rate</th><th>Reverse</th><th>Your cost rate</th></tr>${rows}</table>`
+   +(pend.length?`<p class="warn" style="font-size:14px">${pend.length} ATM ${pend.length===1?'withdrawal has':'withdrawals have'} no RM yet and ${pend.length===1?'is':'are'} left out of these rates.</p>`:'')
+   +(cross?'<h3>Cross rates</h3>'+cross:''):'<p class="mut">Add a foreign currency under Settings first.</p>';
+  $('#buys').innerHTML=R.buys.map(x=>`<div class="cl"><span>${x.date} · ${x.kind==='swap'?'From '+fm(x.from_amount,x.from_currency):esc(kindName[x.kind])}</span><span>${fm(x.amount,x.currency)} · ${x.rm==null?'<span class="warn">RM pending</span>':rm(x.rm)}</span></div>`).join('')||'<p class="mut">None.</p>';
+  convUI();
+}
+function convUI(){
+  if(!R){$('#conv').innerHTML='';return}
+  const c=$('#cv_cur').value,v=calc($('#cv_amt').value,dec(c)),Q=R.quoted;
+  const pr=k=>k==='MYR'?1:(Q[k]&&Q[k].amt?Q[k].rm/100/(Q[k].amt/10**dec(k)):null);
+  if(isNaN(v)||!pr(c)){$('#conv').innerHTML=isNaN(v)?'':'<p class="mut">No rate for this currency yet.</p>';return}
+  const myr=v*pr(c);
+  $('#conv').innerHTML=['MYR',...foreign()].filter(k=>k!==c&&pr(k)).map(k=>`<div class="cl"><span>${esc(lab(k))}</span><span>${(myr/pr(k)).toLocaleString('en-US',{minimumFractionDigits:dec(k),maximumFractionDigits:dec(k)})}</span></div>`).join('');
+}
+
+/* ---------- Summary ---------- */
+function sumUI(){
+  const L=S.L,T=L.totals,t=S.trip,closed=t.status==='closed',rp=S.report;
+  const pf=Object.entries(L.pending.foreign);
+  const list=(o,sortKey)=>Object.entries(o).sort(sortKey||((a,b)=>b[1]-a[1])).map(([k,v])=>`<div class="cl"><span>${esc(k)}</span><span>${rm(v)}</span></div>`).join('')||'<p class="mut">Nothing confirmed yet.</p>';
+  const days=t.start_date&&t.end_date?Math.round((new Date(t.end_date)-new Date(t.start_date))/864e5)+1:0;
+  const bud=t.budget_sen?`<div class="cl"><span>Budget</span><span>${rm(T.total)} of ${rm(t.budget_sen)}</span></div><div class="bar"><i class="${T.total>t.budget_sen?'over':''}" style="width:${Math.min(T.total/t.budget_sen*100,100)}%"></i></div>`:'';
+  const left=Object.entries(L.wallets).filter(([c,w])=>w.amt>0);
+  $('#sum').innerHTML=`<div class="stats"><div><small>${closed?'Trip total':'Trip total if closed today'}</small><b>${rm(T.total)}</b></div><div><small>My share of spending</small><b>${rm(T.spend)}</b></div>${t.start_date?`<div><small>Paid before departure</small><b>${rm(rp.before)}</b></div><div><small>During and after the trip</small><b>${rm(T.total-rp.before)}</b></div>`:''}<div><small>Leftover cash charged</small><b>${rm(T.leftover)}</b></div><div><small>Settlement differences</small><b>${rm(T.fx)}</b></div><div><small>Rounding difference</small><b>${rm(T.rounding)}</b></div>${days?`<div><small>Average per day away (${days} days)</small><b>${rm(Math.round((T.total-rp.before)/days))}</b></div>`:''}</div>`
+   +bud
+   +(L.pending.count?`<p class="warn">${L.pending.count} ${L.pending.count===1?'item has':'items have'} RM pending and ${L.pending.count===1?'is':'are'} not in the total yet${pf.length?': my share of '+pf.map(([c,v])=>fm(v,c)).join(', '):''}.</p>`:'')
+   +(left.length?`<p class="mut" style="font-size:14px">Notes still in hand: ${left.map(([c,w])=>fm(w.amt,c)).join(', ')}. Their cost is charged to this trip, so they can come into your next trip at RM 0.</p>`:'')
+   +'<h3>By category</h3>'+list(rp.cat)+'<h3>By place</h3>'+list(rp.place)+'<h3>By day</h3>'+list(rp.day,(a,b)=>a[0]<b[0]?-1:1)
+   +'<h3>My share in each currency</h3>'+(Object.entries(rp.cur).map(([c,v])=>`<div class="cl"><span>${esc(lab(c))}</span><span>${fm(v,c)}</span></div>`).join('')||'<p class="mut">None.</p>');
+  $('#closebox').innerHTML=closed?`<h2>Trip closed</h2>${mainBlock()}<div class="row" style="margin-top:14px"><button class="chip" onclick="reopenTrip()">Reopen trip</button></div>`:`<h2>Close the trip</h2><p class="mut" style="font-size:14px">Closing locks every entry. It needs every RM figure keyed in. The leftover cash and rounding lines become final.</p><button class="chip" ${L.pending.count?'disabled':''} onclick="closeTrip()">Close trip</button>`;
+}
+async function inMain(kind,id,value){if(await post('/api/set_in_main',{kind,id,value}))load()}
+async function closeTrip(){if(!(confirm('Close this trip? Every entry will be locked until you reopen it.')&&await post('/api/close_trip',{})))return;await load();if(confirm('The trip is closed. Back up the final copy now? After that you can delete the older daily backups of this trip from Files, because the final file holds everything.'))backupNow()}
+async function reopenTrip(){const r=prompt('Reason for reopening the trip (required)');if(!r||!r.trim())return;if(await post('/api/reopen_trip',{reason:r}))load()}
+
+/* ---------- Settings ---------- */
+function setUI(){
+  const t=S.trip;
+  if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#tab-set')&&curTab==='set'){}
+  $('#t_kind').innerHTML=S.kinds.map(k=>`<option${k===t.kind?' selected':''}>${esc(k)}</option>`).join('');
+  $('#t_name').value=t.name;$('#t_start').value=t.start_date||'';$('#t_end').value=t.end_date||'';$('#t_budget').value=t.budget_sen!=null?(t.budget_sen/100).toFixed(2):'';
+  $('#t_settle').innerHTML='<option value="">Not chosen</option>'+foreign().map(c=>`<option${c===t.settle_currency?' selected':''}>${esc(c)}</option>`).join('');
+  $('#curlist').innerHTML=Object.entries(S.dec).map(([c,d])=>`<span class="tag">${esc(lab(c))} <small class="mut">${d} decimals</small>${c==='MYR'?'':` <button class="x" onclick="curDel('${c}')">remove</button>`}</span>`).join('');
+  $('#c_known').innerHTML=Object.keys(S.known).filter(c=>!(c in S.dec)).map(c=>`<option>${c}</option>`).join('');
+  const tg=(k,o,del=true)=>`<span class="tag">${esc(o.name)}${o.type?' <small class="mut">'+esc(o.type)+'</small>':''}${o.is_me?' <small class="mut">you</small>':''} <button class="x" onclick="mg('${k}','rename',${o.id})">rename</button>${del?`<button class="x" onclick="mg('${k}','delete',${o.id})">delete</button>`:''}</span>`;
+  $('#catlist').innerHTML='<div>'+S.categories.map(c=>tg('category',c)).join('')+`</div><button class="chip sm" style="margin-top:8px" onclick="mg('category','add')">Add category</button>`;
+  $('#acctlist').innerHTML='<div>'+S.accounts.map(a=>tg('account',a)).join('')+`</div><button class="chip sm" style="margin-top:8px" onclick="mg('account','add')">Add payment method</button>`;
+  $('#travlist').innerHTML='<div>'+S.travellers.map(x=>tg('traveller',x,!x.is_me)).join('')+`</div><button class="chip sm" style="margin-top:8px" onclick="mg('traveller','add')">Add traveller</button>`;
+  $('#hist').innerHTML=S.history.map(h=>`<div class="item"><div>${esc(h.detail)}</div><small>${esc(h.at.replace('T',' '))}</small></div>`).join('')||'<p class="mut">No changes yet.</p>';
+}
+async function settingsSave(){
+  const b={name:$('#t_name').value,kind:$('#t_kind').value,start_date:$('#t_start').value,end_date:$('#t_end').value,budget:$('#t_budget').value?amtStr($('#t_budget').value,2):'',settle_currency:$('#t_settle').value};
+  if(await post('/api/settings',b))load();
+}
+async function curAdd(code,decimals){if(!code)return;if(await post('/api/currency_add',{code,decimals})){$('#c_code').value='';load()}}
+async function curDel(code){if(confirm('Remove '+code+'? This only works if no entry uses it.')&&await post('/api/currency_delete',{code}))load()}
+async function mg(kind,op,id){
+  const w={category:'category',account:'payment method',traveller:'traveller'}[kind],b={kind,op,id};
+  if(kind==='account'&&op==='add'){b.type=prompt('Type ('+S.account_types.join(', ')+')',S.account_types[0]);if(!b.type)return}
+  if(op!=='delete'){b.name=prompt(op==='add'?'Name of the new '+w:'New name');if(!b.name)return}
+  else if(!confirm('Delete this '+w+'? It only works when nothing uses it.'))return;
+  if(await post('/api/item',b))load();
+}
+boot().then(load).catch(e=>{document.body.innerHTML='<main><h2>This browser could not open its storage</h2><p>'+esc(e&&e.message)+'</p><p>In Safari, private browsing blocks storage. Open the page in a normal window.</p></main>'});
+</script></body></html>
