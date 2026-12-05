@@ -9,73 +9,133 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
 <title>Trip tracker</title>
 <style>
-:root{--bg:#f4f6f8;--fg:#121a24;--mut:#5d6b7a;--line:#d9dfe6;--acc:#2457c5;--bad:#c4411f;--warn:#a86a00;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--bg:#10151b;--fg:#e8edf2;--mut:#8d9aa8;--line:#26303b;--acc:#7aa2f7;--bad:#f08a6c;--warn:#e0b050}}
+/* Style follows the daily tracker's style reference (December 2026). */
+:root{--bg:#f4f6f8;--card:#ffffff;--fg:#121a24;--mut:#5d6b7a;--line:#d9dfe6;--acc:#2457c5;--bad:#c4411f;--warn:#a86a00;--ok:#1f7a55;
+  --g-travel:#D85A30;--g-shopping:#1D9E75;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#10151b;--card:#161c23;--fg:#e8edf2;--mut:#8d9aa8;--line:#26303b;--acc:#7aa2f7;--bad:#f08a6c;--warn:#e0b050;--ok:#4fbf8b}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 -apple-system,system-ui,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
-main{max-width:1000px;margin:0 auto;padding:24px max(16px,env(safe-area-inset-right)) calc(72px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-.warnbox{border-color:var(--warn)}
-h1{font-size:26px;margin:0 0 12px}
-h2{font-size:17px;margin:28px 0 10px;padding-top:14px;border-top:1px solid var(--line)}
-h3{font-size:15px;margin:18px 0 6px}
-.lab{font-size:14px;color:var(--mut);margin:12px 0 6px}
-.chips,.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 -apple-system,system-ui,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1120px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right)) calc(72px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.warnbox{border-color:var(--warn)}.bkok{border-color:var(--ok)}
+h1{font-size:22px;margin:0}
+h2{font-size:15px;font-weight:600;margin:0 0 8px}
+h3{font-size:14px;font-weight:600;margin:12px 0 4px}
+.lab{font-size:12px;color:var(--mut);margin:8px 0 4px}
+.chips,.row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
 .row{align-items:center}
-.chip{border:1px solid var(--line);background:none;color:var(--fg);padding:9px 14px;border-radius:8px;font:inherit;cursor:pointer}
-.chip.sm{padding:6px 11px;font-size:14px}
+.chip,.chip.sm{border:1px solid var(--line);background:var(--card);color:var(--fg);padding:3px 9px;border-radius:7px;font:inherit;font-size:14px;line-height:1.45;cursor:pointer}
 .chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
-input,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-width:0}
-input.s{width:130px}
-.go{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:10px 22px;font:inherit;cursor:pointer}
+input,select{font:inherit;font-size:15px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 9px;min-width:0;height:32px}
+input[type=checkbox]{height:auto}
+input.s{width:118px}
+.go{background:var(--acc);color:#fff;border:0;border-radius:7px;padding:0 16px;height:32px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.ghost{background:var(--card);border:1px solid var(--line);color:var(--fg);border-radius:7px;padding:0 10px;height:30px;font:inherit;font-size:13px;cursor:pointer}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:8px 0}
-.stats small{color:var(--mut);display:block}.stats b{font-size:21px;font-weight:600}
-.item{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
-.item>div:last-child{text-align:right;white-space:nowrap}
-.item small{color:var(--mut)}
-.x{background:none;border:0;color:var(--mut);cursor:pointer;font:inherit;font-size:14px;padding:0 4px;text-decoration:underline}
-.tag{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:2px 6px;margin:4px 6px 0 0;font-size:14px}
-.tabs{display:flex;flex-wrap:wrap;gap:0 2px;border-bottom:1px solid var(--line);margin:14px 0 18px}
-.tab{background:none;border:0;border-bottom:3px solid transparent;color:var(--mut);padding:10px 8px;font:inherit;font-size:15px;cursor:pointer;white-space:nowrap}
-.tab.on{color:var(--fg);border-bottom-color:var(--acc);font-weight:600}
-.rev{opacity:.55}.t{text-decoration:line-through}.mut{color:var(--mut)}.bad{color:var(--bad)}.warn{color:var(--warn)}
-.balbar{position:sticky;top:0;padding-top:max(8px,env(safe-area-inset-top))!important;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:20px;overflow-x:auto;padding:8px 16px;font-size:13px;white-space:nowrap}
-.balbar:empty{display:none}
-.box{border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:0 0 16px}
-details{margin:10px 0}summary{cursor:pointer}
-.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:4px 0 12px}.bar i{display:block;height:100%;background:var(--acc)}.bar i.over{background:var(--bad)}
-.cl{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line)}
-table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:6px 6px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}th{color:var(--mut);font-weight:500}
 button:disabled{opacity:.4;cursor:default}
-</style></head><body><div class="balbar" id="bal" aria-label="Cash and totals"></div><main>
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.head .acts{display:flex;gap:6px;flex-wrap:wrap}
+.frozen{position:sticky;top:0;padding-top:max(6px,env(safe-area-inset-top))!important;z-index:6;background:var(--bg);margin:0 -16px 12px;padding:6px 16px 0;border-bottom:1px solid var(--line)}
+.strip{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.acard{min-width:108px;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:4px 10px;font:inherit;color:var(--fg);text-align:left;cursor:default}
+.acard small{display:block;font-size:12px;color:var(--mut);line-height:1.3}
+.acard b{display:block;font-size:14px;font-weight:600;line-height:1.35}
+button.acard{cursor:pointer}.acard.warnc{border-color:var(--warn)}
+.tabs{display:flex;flex-wrap:wrap;gap:0 2px}
+.tab{background:none;border:0;border-bottom:2px solid transparent;color:var(--mut);padding:7px 4px;margin-right:8px;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.tab.on{color:var(--fg);border-bottom-color:var(--acc);font-weight:600}
+.badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--warn);color:#fff;font-size:12px;line-height:18px;font-weight:600;text-align:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 10px;scroll-margin-top:130px}
+.card>p:first-of-type.mut{margin-top:0}
+details.card>summary{font-size:15px;font-weight:600}
+details.card[open]>summary{margin-bottom:8px}
+.note{font-size:13px;color:var(--mut);margin:0 0 8px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px;flex:0 0 auto}
+.dot.travel{background:var(--g-travel)}.dot.shopping{background:var(--g-shopping)}
+.glab{display:flex;align-items:center;font-size:12px;color:var(--mut);margin:6px 0 4px}
+.chip .dot{margin-right:6px}.chip.on .dot{box-shadow:0 0 0 2px #fff}
+.cardh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}.cardh h2{margin:0}
+.fbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}.fbar input,.fbar select{flex:1 1 160px;max-width:230px}.fbar input[type=date]{flex:0 1 150px}.fbar input[type=checkbox]{flex:none}.fbar label{white-space:nowrap}
+.fsum{font-size:13px;color:var(--mut);margin:2px 0 6px}
+.day{display:flex;justify-content:space-between;gap:10px;font-weight:600;font-size:13px;padding:10px 0 3px;border-bottom:1px solid var(--line)}
+.day span:last-child{font-weight:500;color:var(--mut)}
+.item{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.item>div:first-child{min-width:0}
+.item .amt{text-align:right;white-space:nowrap;display:flex;align-items:flex-start;gap:4px}
+.item small{color:var(--mut);font-size:12.5px}
+.rev{opacity:.55}.t{text-decoration:line-through}.mut{color:var(--mut)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.more{position:relative;display:inline-block}
+.dots{background:none;border:0;color:var(--mut);font-size:18px;line-height:1;padding:0 6px 4px;border-radius:6px;cursor:pointer}
+.dots:hover{background:var(--line)}
+.menu{display:none;position:absolute;right:0;top:24px;z-index:8;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.14);padding:4px;min-width:150px;text-align:left}
+.more.open .menu{display:block}
+.menu button{display:block;width:100%;background:none;border:0;color:var(--fg);font:inherit;font-size:14px;text-align:left;padding:8px 10px;border-radius:6px;cursor:pointer}
+.menu button:hover{background:var(--bg)}
+.x{background:none;border:0;color:var(--mut);cursor:pointer;font:inherit;font-size:13px;padding:0 4px;text-decoration:underline}
+.srow{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--line)}.srow .nm{flex:1;min-width:0}.srow .nm small{color:var(--mut);font-size:12.5px}
+.mvs{display:inline-flex;gap:3px}.mv{width:26px;height:26px;padding:0;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);font-size:13px;line-height:1;cursor:pointer}.mv:hover:not(:disabled){border-color:var(--acc);color:var(--acc)}
+.tag{display:inline-block;position:relative;border:1px solid var(--line);border-radius:7px;padding:3px 9px;margin:3px 5px 0 0;font-size:14px;background:var(--card)}
+.tag>.acts{display:none}.tag.open>.acts{display:inline}
+.tagn{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
+.tagn::after{content:" \25BE";color:var(--mut);font-size:12px}
+.field{display:inline-flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mut)}
+.field input,.field select{color:var(--fg)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.stats small{color:var(--mut);display:block;font-size:12px}.stats b{font-size:18px;font-weight:600}
+.box{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 10px;background:var(--card)}
+details{margin:6px 0}summary{cursor:pointer}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:4px 0 12px}.bar i{display:block;height:100%;background:var(--acc)}.bar i.over{background:var(--bad)}
+.cl{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}
+.cl>span:last-child{white-space:nowrap;text-align:right}
+table{border-collapse:collapse;width:100%;font-size:13.5px}td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}th{color:var(--mut);font-weight:500}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,12px);background:var(--ok);color:#fff;padding:8px 16px;border-radius:9px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:30;max-width:90vw}
+#toast.on{opacity:1;transform:translate(-50%,0)}#toast.badt{background:var(--bad)}
+#dlg{position:fixed;inset:0;z-index:40;background:rgba(10,15,20,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+#dlg .dbox{background:var(--card);border-radius:12px;padding:16px 16px 12px;width:min(420px,100%);box-shadow:0 12px 40px rgba(0,0,0,.25)}
+#dlg .dmsg{white-space:pre-line;margin:0 0 10px}
+#dlg input,#dlg select{width:100%;margin-bottom:6px}
+#dlg .dbtn{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}
+#dlg .derr{color:var(--bad);font-size:13px;min-height:18px}
+@media(max-width:700px){
+  main{padding:12px max(10px,env(safe-area-inset-right)) calc(72px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}.frozen{margin:0 -10px 10px;padding:4px 10px 0}
+  .strip,.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .strip::-webkit-scrollbar,.tabs::-webkit-scrollbar{display:none}
+  .acard,.tab{flex:0 0 auto}
+  h1{font-size:20px}.card{padding:10px 12px}
+}
+</style></head><body><div id="toast" role="status" aria-live="polite"></div><div id="dlg" hidden role="dialog" aria-modal="true"><div class="dbox"><p class="dmsg" id="dmsg"></p><div id="din"></div><div class="derr" id="derr"></div><div class="dbtn"><button class="ghost" id="dno">Cancel</button><button class="go" id="dyes">OK</button></div></div></div><main>
 <section id="pick" hidden>
 <h1>Trips</h1>
-<p class="mut">Each trip keeps its own file. Open a trip, or create a new one.</p>
+<p class="mut">Open a trip, create a new one, or load a backup. A file saved by the Mac app opens here with Load a backup too.</p>
 <div id="triplist"></div>
-<div class="row" style="margin-top:12px"><button class="chip" onclick="pickBackup()">Load a backup</button></div>
-<h2>New trip</h2>
+<div class="row" style="margin:4px 0 12px"><button class="ghost" onclick="pickBackup()">Load a backup</button></div>
+<div class="card"><h2>New trip</h2>
 <div class="row"><input id="nt_name" maxlength="40" placeholder="Trip name, for example Japan 2027" style="flex:2 1 240px"><select id="nt_kind" aria-label="Trip type"></select></div>
-<div class="row"><label class="mut" for="nt_start">Starts</label><input type="date" id="nt_start"><label class="mut" for="nt_end">Ends</label><input type="date" id="nt_end"></div>
-<div class="row"><input id="nt_budget" class="num" inputmode="decimal" placeholder="Budget in RM (optional)" style="width:210px"><input id="nt_me" maxlength="40" value="Me" aria-label="Your name" style="width:160px"><button class="go" onclick="newTrip()">Create trip</button></div>
-<p class="mut" style="font-size:13px;margin-top:28px">Trips are kept only in this browser on this device. Nothing is sent anywhere. Back up regularly, and load a backup to move a trip to another device. Version <span id="ver"></span>.</p>
+<div class="row"><label class="field">Starts<input type="date" id="nt_start"></label><label class="field">Ends<input type="date" id="nt_end"></label></div>
+<div class="row"><label class="field">Budget in RM (optional)<input id="nt_budget" class="num" inputmode="decimal" style="width:190px"></label><label class="field">Your name<input id="nt_me" maxlength="40" value="Me" style="width:150px"></label></div>
+<div class="row"><label class="mut" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="nt_cats" checked>Start with the ready-made categories (travel costs and shopping)</label></div>
+<div class="row"><button class="go" onclick="newTrip()">Create trip</button></div></div>
+<p class="note" style="margin-top:24px">Trips are kept only in this browser on this device. Nothing is sent anywhere. Back up often, and keep the files in iCloud Drive or Files. Version <span id="ver"></span>.</p>
 </section>
 <section id="tripv" hidden>
-<div class="row" style="justify-content:space-between;align-items:baseline"><h1 id="tname"></h1><button class="x" onclick="leaveTrip()">Switch trip</button></div>
+<div class="head"><h1 id="tname"></h1><div class="acts"><button class="ghost" onclick="backupNow()">Back up now</button><button class="ghost" onclick="leaveTrip()">Switch trip</button></div></div>
 <div id="closedbar"></div>
+<div class="frozen">
+<div class="strip" id="bal" aria-label="Cash, cards, kitties and totals"></div>
+<div class="tabs" role="tablist">
+<button class="tab on" data-t="add" onclick="tab('add')">Add</button><button class="tab" data-t="list" onclick="tab('list')">Entries</button><button class="tab" data-t="cash" onclick="tab('cash')">Cash</button><button class="tab" data-t="pend" onclick="tab('pend')">Pending</button><button class="tab" data-t="friends" onclick="tab('friends')">Travellers</button><button class="tab" data-t="rates" onclick="tab('rates')">Rates</button><button class="tab" data-t="sum" onclick="tab('sum')">Summary</button><button class="tab" data-t="set" onclick="tab('set')">Settings</button>
+</div></div>
 <div id="setup"></div>
 <div id="bkbar"></div>
-<div class="tabs" role="tablist">
-<button class="tab on" data-t="add" onclick="tab('add')">Add</button><button class="tab" data-t="list" onclick="tab('list')">Entries</button><button class="tab" data-t="cash" onclick="tab('cash')">Cash</button><button class="tab" data-t="pend" onclick="tab('pend')">Pending RM</button><button class="tab" data-t="friends" onclick="tab('friends')">Travellers</button><button class="tab" data-t="rates" onclick="tab('rates')">Rates</button><button class="tab" data-t="sum" onclick="tab('sum')">Summary</button><button class="tab" data-t="set" onclick="tab('set')">Settings</button>
-</div>
 
 <section class="tp" id="tab-add">
-<div class="row"><input id="amt" class="num" inputmode="decimal" placeholder="Amount" style="font-size:24px;flex:1 1 150px" aria-label="Amount"><input id="date" type="date" aria-label="Date"></div>
+<div class="card"><h2 id="addh">Add expense</h2>
+<div id="cats"></div><div class="note" id="cathint" style="margin:-2px 0 8px"></div>
+<div class="row"><input id="amt" class="num" inputmode="decimal" placeholder="Amount" style="font-size:19px;height:38px;flex:1 1 150px" aria-label="Amount"><input id="date" type="date" aria-label="Date"></div>
 <div class="lab">Currency</div><div class="chips" id="curs"></div>
 <div class="lab">Paid with</div><div class="chips" id="pays"></div>
 <div class="row" id="payerrow" hidden><label class="mut" for="payer">Who paid</label><select id="payer"></select></div>
-<div class="row" id="inmainrow" hidden><label class="mut" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="inmain" onchange="inMainTouched=true">Already in my main tracker (left out of its file)</label></div>
-<div class="lab">Category</div><div class="chips" id="cats"></div>
+<div class="row" id="inmainrow" hidden><label class="note" style="display:inline-flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="inmain" onchange="inMainTouched=true">Already in my daily tracker (left out of its file)</label></div>
 <div class="row"><input id="vendor" list="vl" maxlength="60" placeholder="Vendor (optional)" style="flex:2 1 170px"><input id="country" list="cl" maxlength="40" placeholder="Country" style="flex:1 1 110px"><input id="city" list="tl" maxlength="40" placeholder="City" style="flex:1 1 110px"></div>
 <div class="row"><input id="note" maxlength="200" placeholder="Note (optional)" style="flex:1 1 220px"></div>
 <datalist id="vl"></datalist><datalist id="cl"></datalist><datalist id="tl"></datalist>
@@ -84,70 +144,80 @@ button:disabled{opacity:.4;cursor:default}
 <div id="splitbox" hidden><div class="row"><select id="smode" aria-label="How to split" onchange="splitUI()"><option value="equal">Equally</option><option value="amount">By amount</option><option value="percent">By percentage</option></select></div><div id="srows"></div><p id="sleft" class="mut" style="margin:4px 0 10px"></p></div>
 <div class="row"><button class="go" id="save" onclick="saveExp()">Save expense</button><button class="x" id="cancel" hidden onclick="cancelEdit()">Cancel the correction</button></div>
 <div id="msg" role="status" class="bad"></div>
+</div>
+<details id="kittybox" class="card"><summary id="kitty-h">Kitties</summary>
+<p class="note">Shared notes in one currency. Spends are split equally among the members ticked.</p>
+<div id="kitties"></div>
+<details><summary>Start a kitty</summary><div class="row" style="margin-top:10px"><input id="k_name" maxlength="40" placeholder="Name, for example Food kitty" style="flex:1 1 180px"><select id="k_cur" aria-label="Currency"></select></div><div class="row" id="k_mem"></div><div class="row"><button class="go" onclick="kittyAdd()">Start kitty</button></div></details>
+</details>
 </section>
 
 <section class="tp" id="tab-list" hidden>
-<div class="row"><input id="q" placeholder="Search vendor, category, place or note" style="flex:1 1 240px" oninput="lpg=0;listUI()"><label class="mut" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="showrev" onchange="listUI()">Show reversed</label></div>
-<div id="list"></div><div class="row" id="pager"></div>
+<div class="card"><div class="cardh"><h2>Entries</h2><span class="row" style="margin:0"><label for="lsize" class="note" style="margin:0">Show</label><select id="lsize" onchange="lpg=0;listUI()"><option>10</option><option selected>20</option><option>30</option></select></span></div>
+<div class="fbar" id="fbar" oninput="lpg=0;listUI()" onchange="lpg=0;listUI()"><input type="date" data-k="from" aria-label="From date" title="From"><span class="note" style="margin:0">to</span><input type="date" data-k="to" aria-label="To date" title="To"><select data-k="cat" aria-label="Category"></select><select data-k="pay" aria-label="Paid with"></select><input data-k="vendor" list="vl" maxlength="60" placeholder="Vendor contains" aria-label="Vendor contains"><input data-k="note" maxlength="60" placeholder="Note or place contains" aria-label="Note or place contains"><label class="note" style="margin:0;display:inline-flex;gap:5px;align-items:center"><input type="checkbox" data-k="rev">Show reversed</label><button class="chip sm" onclick="fClear()">Clear</button></div>
+<div id="fsum" class="fsum"></div><div id="list"></div><div class="row" id="pager" style="margin-top:10px"></div></div>
 </section>
 
 <section class="tp" id="tab-cash" hidden>
-<p class="mut" style="font-size:14px">One wallet per currency. Each cash spend costs the wallet's average rate at that date, rounded down to the sen. An ATM withdrawal without its RM makes later cash spends Pending until you key it in.</p>
-<div id="wallets"></div>
+<div class="card"><h2>Cash wallets</h2>
+<p class="note">One wallet per currency. Cash spends cost the wallet's average rate, rounded down.</p>
+<div id="wallets"></div></div>
+<div class="card"><h2>Add cash</h2>
 <details><summary>Bought at a counter</summary><div class="row" style="margin-top:10px"><input type="date" id="b_date"><select id="b_cur" aria-label="Currency"></select><input id="b_amt" class="num s" inputmode="decimal" placeholder="Foreign amount"><input id="b_rm" class="num s" inputmode="decimal" placeholder="RM paid"><select id="b_acct" aria-label="Paid from"></select><input id="b_note" maxlength="200" placeholder="Note (optional)" style="flex:1 1 140px"><button class="go" onclick="cashSave('counter','b')">Save</button></div></details>
 <details><summary>ATM withdrawal</summary><div class="row" style="margin-top:10px"><input type="date" id="a_date"><select id="a_cur" aria-label="Currency"></select><input id="a_amt" class="num s" inputmode="decimal" placeholder="Foreign amount"><select id="a_acct" aria-label="Card used"></select><input id="a_rm" class="num s" inputmode="decimal" placeholder="RM (later is fine)"><input id="a_note" maxlength="200" placeholder="Note (optional)" style="flex:1 1 140px"><button class="go" onclick="cashSave('atm','a')">Save</button></div></details>
-<details><summary>Left over from an earlier trip</summary><p class="mut" style="font-size:14px;margin:6px 0">Its cost was charged to the earlier trip, so it comes in at RM 0. It lowers your own cost rate but is left out of the rate quoted to friends.</p><div class="row"><input type="date" id="l_date"><select id="l_cur" aria-label="Currency"></select><input id="l_amt" class="num s" inputmode="decimal" placeholder="Foreign amount"><input id="l_note" maxlength="200" placeholder="Note (optional)" style="flex:1 1 140px"><button class="go" onclick="cashSave('leftover','l')">Save</button></div></details>
-<details><summary>Changed one foreign currency into another</summary><p class="mut" style="font-size:14px;margin:6px 0">The notes you hand over leave at their average RM cost, and the new notes carry exactly that cost. Record any commission as its own expense.</p><div class="row"><input type="date" id="w_date"><select id="w_from" aria-label="From currency"></select><input id="w_famt" class="num s" inputmode="decimal" placeholder="Amount given"><span class="mut">into</span><select id="w_to" aria-label="To currency"></select><input id="w_tamt" class="num s" inputmode="decimal" placeholder="Amount received"><button class="go" onclick="swapSave()">Save</button></div></details>
-<h2>Kitties</h2>
-<p class="mut" style="font-size:14px">A kitty is a shared pool of notes in one currency. Members top it up, spends from it are shared equally by the members ticked, and each member's balance shows what is left of their money. Nothing is returned until you record it.</p>
-<div id="kitties"></div>
-<details><summary>Start a kitty</summary><div class="row" style="margin-top:10px"><input id="k_name" maxlength="40" placeholder="Name, for example Food kitty" style="flex:1 1 180px"><select id="k_cur" aria-label="Currency"></select></div><div class="row" id="k_mem"></div><div class="row"><button class="go" onclick="kittyAdd()">Start kitty</button></div></details>
-<h3>Cash history</h3><div id="cashlist"></div>
+<details><summary>Left over from an earlier trip</summary><p class="note" style="margin:6px 0">Comes in at RM 0, and is left out of the rate quoted to friends.</p><div class="row"><input type="date" id="l_date"><select id="l_cur" aria-label="Currency"></select><input id="l_amt" class="num s" inputmode="decimal" placeholder="Foreign amount"><input id="l_note" maxlength="200" placeholder="Note (optional)" style="flex:1 1 140px"><button class="go" onclick="cashSave('leftover','l')">Save</button></div></details>
+<details><summary>Changed one foreign currency into another</summary><p class="note" style="margin:6px 0">The new notes take on the cost of the notes handed over.</p><div class="row"><input type="date" id="w_date"><select id="w_from" aria-label="From currency"></select><input id="w_famt" class="num s" inputmode="decimal" placeholder="Amount given"><span class="mut">into</span><select id="w_to" aria-label="To currency"></select><input id="w_tamt" class="num s" inputmode="decimal" placeholder="Amount received"><button class="go" onclick="swapSave()">Save</button></div></details>
+</div>
+<div class="card"><h2>Cash history</h2><div id="cashlist"></div></div>
 </section>
 
 <section class="tp" id="tab-pend" hidden>
-<p class="mut" style="font-size:14px">Key in the RM from your statement for each foreign card charge and ATM withdrawal. Trip totals stay provisional until nothing is pending.</p>
-<div id="pendlist"></div>
-<details><summary>Confirmed figures</summary><div id="conflist" style="margin-top:8px"></div></details>
+<div class="card"><h2>RM to key in</h2>
+<p class="note">Key in the RM from your statement. Totals are provisional until this is empty.</p>
+<div id="pendlist"></div></div>
+<details class="card"><summary>Confirmed figures</summary><div id="conflist"></div></details>
 </section>
 
 <section class="tp" id="tab-friends" hidden>
 <div id="balances"></div>
-<h3>Record a settlement</h3>
+<div class="card"><h2>Record a settlement</h2>
 <div class="row"><select id="s_who" aria-label="Traveller"></select><select id="s_dir" aria-label="Direction"><option value="in">received from them</option><option value="out">paid to them</option></select><input id="s_amt" class="num s" inputmode="decimal" placeholder="Amount"><select id="s_method" aria-label="Method" onchange="$('#s_rmrow').hidden=this.value!=='rm'"></select><input type="date" id="s_date"></div>
 <div class="row" id="s_rmrow" hidden><input id="s_rm" class="num s" inputmode="decimal" placeholder="RM amount"><select id="s_acct" aria-label="Account"></select></div>
-<div class="row"><input id="s_note" maxlength="200" placeholder="Note (optional)" style="flex:1 1 200px"><button class="go" onclick="settleSave()">Save settlement</button></div>
-<h3>Settlements</h3><div id="setlist"></div>
+<div class="row"><input id="s_note" maxlength="200" placeholder="Note (optional)" style="flex:1 1 200px"><button class="go" onclick="settleSave()">Save settlement</button></div></div>
+<div class="card"><h2>Settlements</h2><div id="setlist"></div></div>
 </section>
 
 <section class="tp" id="tab-rates" hidden>
+<div class="card"><h2>Exchange rates</h2>
 <div class="row"><label class="mut" for="r_date">Rates as of</label><input type="date" id="r_date" onchange="ratesUI()"></div>
-<div id="rates"></div>
-<h3>Converter</h3>
+<div id="rates"></div></div>
+<div class="card"><h2>Converter</h2>
 <div class="row"><input id="cv_amt" class="num s" inputmode="decimal" placeholder="Amount" oninput="convUI()"><select id="cv_cur" aria-label="Currency" onchange="convUI()"></select></div>
-<div id="conv"></div>
-<details><summary>Cash bought, up to this date</summary><div id="buys" style="margin-top:8px"></div></details>
+<div id="conv"></div></div>
+<details class="card"><summary>Cash bought, up to this date</summary><div id="buys"></div></details>
 </section>
 
 <section class="tp" id="tab-sum" hidden>
 <div id="sum"></div>
-<h2>Backup and export</h2>
-<p class="mut" style="font-size:14px;margin:0 0 8px" id="bkinfo"></p>
-<div class="row"><button class="chip" onclick="backupNow()">Back up now</button><button class="chip" onclick="pickBackup()">Load a backup</button><button class="chip" onclick="csvNow()">Download CSV</button></div>
+<div class="card"><h2>Export</h2><div class="row"><button class="ghost" onclick="csvNow()">Download CSV for Numbers or Excel</button></div></div>
+<div class="card" id="bkcard"><h2>Backup and your Mac</h2><p class="note" id="bkinfo"></p>
+<p class="note">Each backup is one file holding the whole trip so far. To carry on at your Mac, open the newest backup in the Mac app with Load a phone file. The newer copy replaces the older one, so record on one device at a time.</p>
+<div class="row"><button class="go" onclick="backupNow()">Back up now</button><button class="ghost" onclick="pickBackup()">Load a backup</button></div></div>
 <div id="closebox"></div>
 </section>
 
 <section class="tp" id="tab-set" hidden>
-<h3 style="margin-top:0">Trip details</h3>
+<div class="card"><h2>Trip details</h2>
 <div class="row"><input id="t_name" maxlength="40" aria-label="Trip name" style="flex:2 1 200px"><select id="t_kind" aria-label="Trip type"></select></div>
-<div class="row"><label class="mut" for="t_start">Starts</label><input type="date" id="t_start"><label class="mut" for="t_end">Ends</label><input type="date" id="t_end"><input id="t_budget" class="num s" inputmode="decimal" placeholder="Budget RM"></div>
-<div class="row"><label class="mut" for="t_settle">Settle debts with travellers in</label><select id="t_settle"></select><button class="go" onclick="settingsSave()">Save</button></div>
-<h3>Currencies</h3><div id="curlist"></div>
-<div class="row"><select id="c_known" aria-label="Currency to add"></select><button class="chip sm" onclick="curAdd($('#c_known').value)">Add</button><span class="mut">or another code</span><input id="c_code" maxlength="3" placeholder="Code" style="width:80px"><select id="c_dec" aria-label="Decimal places"><option value="2">2 decimals</option><option value="0">0 decimals</option><option value="1">1 decimal</option><option value="3">3 decimals</option></select><button class="chip sm" onclick="curAdd($('#c_code').value,$('#c_dec').value)">Add</button></div>
-<h3>Categories</h3><div id="catlist"></div>
-<h3>Payment methods</h3><p class="mut" style="font-size:14px;margin:0">Cards and accounts that pay in RM or are charged in foreign currency. Cash is handled under Cash.</p><div id="acctlist"></div>
-<h3>Travellers</h3><div id="travlist"></div>
-<h3>Change history</h3><details><summary>Show the latest changes</summary><div id="hist" style="margin-top:8px"></div></details>
+<div class="row"><label class="field">Starts<input type="date" id="t_start"></label><label class="field">Ends<input type="date" id="t_end"></label><label class="field">Budget in RM<input id="t_budget" class="num s" inputmode="decimal"></label></div>
+<div class="row"><label class="field">Settle debts with travellers in<select id="t_settle"></select></label></div>
+<div class="row"><button class="go" onclick="settingsSave()">Save</button></div></div>
+<div class="card"><h2>Currencies</h2><div id="curlist"></div>
+<div class="row" style="margin-top:10px"><select id="c_known" aria-label="Currency to add"></select><button class="chip sm" onclick="curAdd($('#c_known').value)">Add</button><span class="mut">or another code</span><input id="c_code" maxlength="3" placeholder="Code" style="width:80px"><select id="c_dec" aria-label="Decimal places"><option value="2">2 decimals</option><option value="0">0 decimals</option><option value="1">1 decimal</option><option value="3">3 decimals</option></select><button class="chip sm" onclick="curAdd($('#c_code').value,$('#c_dec').value)">Add</button></div></div>
+<div class="card"><h2>Categories</h2><div id="catlist"></div></div>
+<div class="card"><h2>Payment methods</h2><p class="note">Cards and bank accounts. Cash is under the Cash tab.</p><div id="acctlist"></div></div>
+<div class="card"><h2>Travellers</h2><div id="travlist"></div></div>
+<details class="card"><summary>Change history</summary><div id="hist"></div></details>
 </section>
 </section>
 </main>
@@ -155,25 +225,62 @@ button:disabled{opacity:.4;cursor:default}
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* In-page dialog in place of the browser's pop-ups; one at a time. */
+const dq=[];let dOpen=false;
+function dialog(o){return new Promise(res=>{dq.push({o,res});if(!dOpen)nextDlg()})}
+function nextDlg(){
+  const it=dq.shift();if(!it){dOpen=false;$('#dlg').hidden=true;return}
+  dOpen=true;const {o,res}=it,din=$('#din');
+  $('#dmsg').textContent=o.msg;$('#derr').textContent='';
+  din.innerHTML=!o.input?'':o.options?`<select id="dinp">${o.options.map(x=>`<option>${esc(x)}</option>`).join('')}</select>`:`<input id="dinp" maxlength="${o.max||200}" autocomplete="off">`;
+  const inp=$('#dinp');if(inp&&o.value!=null)inp.value=o.value;
+  $('#dno').hidden=!o.cancel;$('#dyes').textContent=o.ok||'OK';$('#dlg').hidden=false;
+  setTimeout(()=>(inp||$('#dyes')).focus(),0);
+  const done=v=>{$('#dlg').onkeydown=null;res(v);nextDlg()};
+  $('#dyes').onclick=()=>{if(!inp)return done(true);const v=inp.value.trim();if(o.required&&!v){$('#derr').textContent='This is required.';inp.focus();return}done(v)};
+  $('#dno').onclick=()=>done(inp?null:false);
+  $('#dlg').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#dyes').click()}else if(e.key==='Escape'&&o.cancel)$('#dno').click()};
+}
+const uiAlert=msg=>dialog({msg});
+const uiConfirm=(msg,ok)=>dialog({msg,cancel:true,ok});
+const uiPrompt=(msg,o={})=>dialog(Object.assign({msg,input:true,cancel:true},o));
 let inMainTouched=false,kitSel={},S=null,curTab='add',cur='',curPicked=false,pay='',cat=0,editing=0,splitOn=false,sel={},val={},lpg=0;
 const lab=c=>c==='MYR'?'RM':c;
 const dec=c=>c==='RM'||c==='MYR'?2:(S&&S.dec[c]!=null?S.dec[c]:2);
 function fm(v,c){if(v==null)return 'Pending';const d=dec(c);return (v<0?'-':'')+lab(c)+' '+(Math.abs(v)/10**d).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
 const rm=v=>fm(v,'MYR');
+let toastT=0;
+function toast(m,bad){const el=$('#toast');el.textContent=m;el.classList.toggle('badt',!!bad);el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),2000)}
+function moreMenu(items){items=items.filter(Boolean);if(!items.length)return '';
+  return `<span class="more"><button class="dots" aria-label="Actions" onclick="openMenu(event,this)">&#8943;</button><span class="menu">${items.map(([l,f])=>`<button onclick="closeMenus();${f}">${l}</button>`).join('')}</span></span>`}
+function closeMenus(){document.querySelectorAll('.more.open').forEach(m=>m.classList.remove('open'))}
+function openMenu(e,b){e.stopPropagation();const m=b.parentNode,was=m.classList.contains('open');closeMenus();if(!was)m.classList.add('open')}
+document.addEventListener('click',closeMenus);
+let GROUPS={};  // names of the category groups, from the app
+const dotOf=g=>`<span class="dot ${g==='shopping'?'shopping':'travel'}" aria-hidden="true"></span>`;
+/* Foreign card charges and ATM withdrawals still waiting for their RM. */
+function keyIns(){return {cards:S.expenses.filter(e=>!e.reversed&&e.pay==='account'&&e.currency!=='MYR'&&e.confirmed==null),
+  atms:S.cash.filter(x=>!x.reversed&&x.kind==='atm'&&x.rm_sen==null&&x.confirmed==null)}}
 const foreign=()=>Object.keys(S.dec).filter(c=>c!=='MYR');
 const tname=id=>{const t=S.travellers.find(x=>x.id===id);return t?t.name:'?'};
 const meId=()=>S.travellers.find(t=>t.is_me).id;
 const others=()=>S.travellers.filter(t=>!t.is_me);
+/* A number or a simple formula such as =23+6+16 or =2.25/2, worked out exactly with whole numbers and rounded down
+   (towards zero) to the currency's decimals, so 2.25/2 gives 1.12. Returns NaN when it is not a number or formula. */
 function calc(s,d){
   s=String(s||'').normalize('NFKC').trim().replace(/^=/,'').replace(/[,\s]/g,'').replace(/[x×]/gi,'*').replace(/÷/g,'/');
-  if(!s||!/^[\d.+\-*/()]+$/.test(s))return NaN;
-  let i=0;
-  const num=()=>{const m=/^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));if(!m)throw 0;i+=m[0].length;return parseFloat(m[0])};
-  const atom=()=>{if(s[i]==='('){i++;const v=expr();if(s[i++]!==')')throw 0;return v}if(s[i]==='-'){i++;return -atom()}return num()};
-  const term=()=>{let v=atom();while(s[i]==='*'||s[i]==='/'){const o=s[i++],r=atom();if(o==='/'&&r===0)throw 0;v=o==='*'?v*r:v/r}return v};
-  const expr=()=>{let v=term();while(s[i]==='+'||s[i]==='-'){const o=s[i++],r=term();v=o==='+'?v+r:v-r}return v};
-  try{const v=expr();if(i!==s.length||!isFinite(v))return NaN;const f=10**(d==null?2:d);return Math.sign(v)*Math.floor(Math.abs(v)*f+1e-7)/f}catch(e){return NaN}
+  if(!s||s.length>200||!/^[\d.+\-*/()]+$/.test(s))return NaN;
+  const g=(a,b)=>{a=a<0n?-a:a;b=b<0n?-b:b;while(b)[a,b]=[b,a%b];return a||1n};
+  const fr=(n,q)=>{if(q<0n){n=-n;q=-q}const k=g(n,q);return [n/k,q/k]};
+  let i=0,depth=0;
+  const num=()=>{const m=/^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));if(!m)throw 0;i+=m[0].length;const [w,f='']=m[0].split('.');if(w.length+f.length>30)throw 0;return fr(BigInt((w||'0')+f),10n**BigInt(f.length))};
+  const atom=()=>{if(s[i]==='('){if(++depth>20)throw 0;i++;const v=expr();if(s[i++]!==')')throw 0;depth--;return v}if(s[i]==='-'){i++;const [n,q]=atom();return [-n,q]}if(s[i]==='+'){i++;return atom()}return num()};
+  const term=()=>{let v=atom();while(s[i]==='*'||s[i]==='/'){const o=s[i++],r=atom();if(o==='/'&&r[0]===0n)throw 0;v=o==='*'?fr(v[0]*r[0],v[1]*r[1]):fr(v[0]*r[1],v[1]*r[0])}return v};
+  const expr=()=>{let v=term();while(s[i]==='+'||s[i]==='-'){const o=s[i++],r=term();v=fr(o==='+'?v[0]*r[1]+r[0]*v[1]:v[0]*r[1]-r[0]*v[1],v[1]*r[1])}return v};
+  try{const [n,q]=expr();if(i!==s.length)return NaN;const dd=d==null?2:d,f=10n**BigInt(dd),neg=n<0n,a=(neg?-n:n)*f/q;
+    if(a>10n**15n)return NaN;const v=Number(a)/Number(f);return neg?-v:v}catch(e){return NaN}
 }
+function fillSel(sel,html){const el=$(sel),v=el.value;el.innerHTML=html;if(v&&[...el.options].some(o=>o.value===v))el.value=v}
 const amtStr=(s,d)=>{const v=calc(s,d);return isNaN(v)?'':v.toFixed(d)};
 const isFormula=s=>!/^\s*\d+(\.\d+)?\s*$/.test(String(s||'').normalize('NFKC').replace(/,/g,''));
 document.addEventListener('input',e=>{const el=e.target;if(el.classList&&el.classList.contains('num')){const v=el.value.normalize('NFKC').replace(/[^0-9.+\-*\/()=,xX×÷ ]/g,'');if(v!==el.value)el.value=v}});
@@ -181,17 +288,18 @@ document.addEventListener('input',e=>{const el=e.target;if(el.classList&&el.clas
 async function load(){
   S=await get('/api/state');
   if(S.no_trip)return picker();
+  GROUPS=S.groups;
   $('#pick').hidden=true;$('#tripv').hidden=false;render();
 }
 function picker(){
   $('#pick').hidden=false;$('#tripv').hidden=true;$('#bal').innerHTML='';
   $('#nt_kind').innerHTML=S.kinds.map(k=>`<option>${esc(k)}</option>`).join('');
-  $('#triplist').innerHTML=S.trips.map(t=>`<div class="item"><div><b>${esc(t.name)}</b> <small>${esc(t.kind)}${t.start_date?' · '+t.start_date+(t.end_date?' to '+t.end_date:''):''} · ${t.status==='closed'?'closed':'open'}</small></div><div><button class="chip sm" onclick="openTrip('${esc(t.file)}')">Open</button><br><button class="x" onclick="removeTrip('${esc(t.file)}')">remove from this device</button></div></div>`).join('')||'<p class="mut">No trips on this device yet. Create one, or load a backup.</p>';
   $('#ver').textContent=VERSION_TEXT;
+  $('#triplist').innerHTML=S.trips.map(t=>`<div class="item"><div><b>${esc(t.name)}</b> <small>${esc(t.kind)}${t.start_date?' · '+t.start_date+(t.end_date?' to '+t.end_date:''):''} · ${t.status==='closed'?'closed':'open'}</small></div><div><button class="chip sm" onclick="openTrip('${esc(t.file)}')">Open</button>${moreMenu([['Remove from this device',`removeTrip('${esc(t.file)}')`]])}</div></div>`).join('')||'<p class="mut">No trips yet.</p>';
 }
 async function newTrip(){
-  const b={name:$('#nt_name').value,kind:$('#nt_kind').value,start_date:$('#nt_start').value,end_date:$('#nt_end').value,budget:$('#nt_budget').value?amtStr($('#nt_budget').value,2):'',me:$('#nt_me').value};
-  if($('#nt_budget').value&&!b.budget){alert('The budget must be a number.');return}
+  const b={name:$('#nt_name').value,kind:$('#nt_kind').value,start_date:$('#nt_start').value,end_date:$('#nt_end').value,budget:$('#nt_budget').value?amtStr($('#nt_budget').value,2):'',me:$('#nt_me').value,default_categories:$('#nt_cats').checked};
+  if($('#nt_budget').value&&!b.budget){uiAlert('The budget must be a number.');return}
   if(await post('/api/trip_new',b)){curTab='set';load().then(()=>tab('set'))}
 }
 async function openTrip(f){if(await post('/api/trip_open',{file:f}))load()}
@@ -201,20 +309,27 @@ function render(){
   const t=S.trip,L=S.L;
   document.title=t.name+' · Trip tracker';
   $('#tname').textContent=t.name;
-  backupBar();
-  const m=S.meta||{};$('#bkinfo').textContent=(m.last_backup_at?'Last backup '+m.last_backup_at.replace('T',' ')+'. ':'No backup yet. ')+'Each backup holds the whole trip so far, one file per day.';
   $('#closedbar').innerHTML=t.status==='closed'?'<div class="box"><b>This trip is closed.</b> <span class="mut">Totals are final. Reopen it under Summary to make changes.</span></div>':'';
-  const steps=[[foreign().length,'Add the foreign currencies of this trip.'],[S.categories.length,'Add your expense categories, such as Food, Transport, Hotel and Bank and FX fees.'],[S.accounts.length,'Add the cards and accounts you will pay with.'],[others().length,'Add the people travelling with you, if you will split bills. This step is optional.']];
+  const steps=[[foreign().length,'Add the foreign currencies of this trip.'],[S.categories.length,'Add your expense categories. Put things you buy to keep, such as apparel, under Shopping.'],[S.accounts.length,'Add the cards and accounts you will pay with.'],[others().length,'Add the people travelling with you, if you will split bills. This step is optional.']];
   $('#setup').innerHTML=steps.slice(0,3).every(s=>s[0])?'':`<div class="box"><b>First time setup</b><ol style="margin:8px 0 10px;padding-left:22px">${steps.map(s=>`<li style="${s[0]?'color:var(--mut);text-decoration:line-through':''}">${s[1]}</li>`).join('')}</ol><button class="chip" onclick="tab('set')">Open Settings</button></div>`;
-  const W=L.wallets;
-  $('#bal').innerHTML=Object.keys(W).map(c=>`<span><span class="mut">${esc(c)} cash</span><br><b>${fm(W[c].amt,c)}</b>${W[c].pending?' <small class="warn">RM pending</small>':''}</span>`).join('')
-    +`<span><span class="mut">${t.status==='closed'?'Trip total':'Trip total if closed today'}</span><br><b>${rm(L.totals.total)}</b></span>`
-    +(L.pending.count?`<button class="x" style="text-decoration:none" onclick="tab('pend')"><span class="mut">Pending</span><br><b class="warn">${L.pending.count}</b></button>`:'');
-  document.querySelector('.tab[data-t=pend]').textContent='Pending RM'+(L.pending.count?' ('+L.pending.count+')':'');
-  $('#bal').insertAdjacentHTML('beforeend',backupMark());
+  const W=L.wallets,K0=keyIns(),nKey=K0.cards.length+K0.atms.length;
+  const wc=Object.keys(W).sort((a,b)=>(b===L.settle)-(a===L.settle));
+  const cardsUsed=S.accounts.map(a=>{const ex=S.expenses.filter(e=>!e.reversed&&e.pay==='account'&&e.account_id===a.id);if(!ex.length)return '';
+    const tot=ex.reduce((s,e)=>s+((e.res||{}).bill_rm||0),0),pend=ex.filter(e=>(e.res||{}).bill_rm==null).length;
+    return `<button class="acard" onclick="tab('${pend?'pend':'list'}')"><small>${esc(a.name)}</small><b>${tot||!pend?rm(tot):'Pending'}</b><small${pend?' class="warn"':''}>${pend?pend+' to key in':ex.length+' charges'}</small></button>`}).join('');
+  $('#bal').innerHTML=wc.map(c=>`<button class="acard" onclick="tab('cash')"><small>${esc(c)} cash</small><b>${fm(W[c].amt,c)}</b><small${W[c].pending?' class="warn"':''}>${W[c].pending?'RM pending':W[c].amt?'cost '+rm(W[c].rm):'empty'}</small></button>`).join('')
+    +cardsUsed
+    +S.kitties.map(k=>`<button class="acard" onclick="tab('add');$('#kittybox').open=true;$('#kittybox').scrollIntoView()"><small>${esc(k.name)} kitty</small><b>${fm(k.state.notes,k.currency)}</b><small>${k.members.length} members</small></button>`).join('')
+    +`<button class="acard" onclick="tab('sum')" title="${t.status==='closed'?'Full trip cost':'Full trip cost if the trip were closed today'}"><small>Trip cost${t.status==='closed'?'':' so far'}</small><b>${rm(L.totals.total)}</b><small>${t.status==='closed'?'final':'travel and shopping'}</small></button>`
+    +(nKey?`<button class="acard warnc" onclick="tab('pend')"><small>RM to key in</small><b class="warn">${nKey}</b><small>from statements</small></button>`
+      :L.pending.count?`<button class="acard warnc" onclick="tab('pend')"><small>Pending</small><b class="warn">${L.pending.count}</b><small>waiting</small></button>`:'');
+  $('#bal').insertAdjacentHTML('beforeend',backupMark());backupBar();
+  {const m=S.meta||{};$('#bkinfo').textContent=(m.last_backup_at?'Last backup '+m.last_backup_at.replace('T',' ')+'.':'No backup yet.')+(m.loaded_from?' Loaded from '+m.loaded_from+'.':'')}
+  document.querySelector('.tab[data-t=pend]').innerHTML='Pending'+(nKey?`<span class="badge">${nKey}</span>`:'');
   if(!curPicked||!(cur in S.dec))cur=L.settle||foreign()[0]||'MYR';
   if(!pay)pay='cash';
   if(!$('#date').value)$('#date').value=S.today;
+  if(!editing&&!$('#country').value&&!$('#city').value){const last=S.expenses.find(e=>!e.reversed&&(e.country||e.city));if(last){$('#country').value=last.country||'';$('#city').value=last.city||''}}
   ['#date','#b_date','#a_date','#l_date','#w_date','#s_date'].forEach(s=>{$(s).max=S.max_date;if(!$(s).value)$(s).value=S.today});
   if(!$('#r_date').value)$('#r_date').value=S.today;
   addUI();listUI();cashUI();pendUI();friendsUI();sumUI();setUI();if(curTab==='rates')ratesUI();
@@ -223,6 +338,7 @@ function tab(t){curTab=t;document.querySelectorAll('.tp').forEach(p=>p.hidden=p.
 
 /* ---------- Add ---------- */
 function addUI(){
+  setAddHead();
   const C=['MYR',...foreign()];
   $('#curs').innerHTML=C.map(c=>`<button class="chip${c===cur?' on':''}" onclick="cur='${c}';curPicked=true;if(kitNow()&&kitNow().currency!=='${c}')pay='cash';addUI()">${esc(lab(c))}</button>`).join('');
   const P=[['cash','Cash'],...S.accounts.map(a=>['acct:'+a.id,a.name]),...S.kitties.map(k=>['kitty:'+k.id,k.name+' kitty'])].concat(others().length?[['other','Someone else']]:[]);
@@ -231,8 +347,12 @@ function addUI(){
   $('#pays').innerHTML=P.map(p=>`<button class="chip${p[0]===pay?' on':''}" onclick="pay='${p[0]}';addUI()">${esc(p[1])}</button>`).join('');
   $('#payerrow').hidden=pay!=='other';
   $('#inmainrow').hidden=!pay.startsWith('acct:');if(!inMainTouched)$('#inmain').checked=!!(S.trip.start_date&&$('#date').value&&$('#date').value<S.trip.start_date);
-  const pv=$('#payer').value;$('#payer').innerHTML=others().map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');if(pv)$('#payer').value=pv;
-  $('#cats').innerHTML=S.categories.map(c=>`<button class="chip${c.id===cat?' on':''}" onclick="cat=${c.id};addUI()">${esc(c.name)}</button>`).join('')||'<span class="mut">No categories yet. Add them under Settings.</span>';
+  fillSel('#payer',others().map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join(''));
+  const Cp=S.categories.find(c=>c.id===cat);if(!Cp)cat=0;
+  $('#cats').innerHTML=!S.categories.length?'<p class="note">No categories yet. Add them under Settings.</p>'
+    :Cp?`<div class="glab">${dotOf(Cp.grp)}${GROUPS[Cp.grp]}</div><div class="chips" style="align-items:center"><button class="chip on" title="Show all categories" onclick="cat=0;addUI()">${esc(Cp.name)} &#10005;</button><button class="x" onclick="cat=0;addUI()">change category</button></div>`
+    :Object.entries(GROUPS).map(([g,lbl])=>{const L=S.categories.filter(c=>c.grp===g);return L.length?`<div class="glab">${dotOf(g)}${lbl}</div><div class="chips">${L.map(c=>`<button class="chip" onclick="cat=${c.id};addUI()">${esc(c.name)}</button>`).join('')}</div>`:''}).join('');
+  $('#cathint').textContent=Cp&&Cp.hint||'';$('#cathint').hidden=!(Cp&&Cp.hint);
   $('#vl').innerHTML=S.sug.vendor.map(v=>`<option value="${esc(v)}">`).join('');
   $('#cl').innerHTML=S.sug.country.map(v=>`<option value="${esc(v)}">`).join('');
   $('#tl').innerHTML=S.sug.city.map(v=>`<option value="${esc(v)}">`).join('');
@@ -263,6 +383,11 @@ function splitLeft(){
 }
 $('#date').addEventListener('change',()=>{if(!inMainTouched&&S&&!S.no_trip)addUI()});
 $('#amt').addEventListener('input',()=>{if(splitOn)splitLeft();kitLeft()});
+$('#vendor').addEventListener('change',e=>{
+  const v=e.target.value.trim().toLowerCase(),x=v&&!editing&&!cat&&S.expenses.find(z=>!z.reversed&&(z.vendor||'').toLowerCase()===v);if(!x)return;
+  cat=x.category_id;if(!curPicked&&['MYR',...foreign()].includes(x.currency))cur=x.currency;
+  const p=x.pay==='cash'?'cash':x.pay==='account'?'acct:'+x.account_id:x.pay==='kitty'?'kitty:'+x.kitty_id:pay;pay=p;
+  if(!$('#country').value&&!$('#city').value){$('#country').value=x.country||'';$('#city').value=x.city||''}addUI()});
 async function saveExp(){
   const d=dec(cur),raw=$('#amt').value,amount=amtStr(raw,d);
   if(!amount||+amount<=0||!cat){$('#msg').textContent='Enter an amount above zero and pick a category.';return}
@@ -272,11 +397,13 @@ async function saveExp(){
   if(pay==='cash')b.pay='cash';else if(pay==='other'){b.pay='other';b.payer_id=+$('#payer').value}else if(K){b.pay='kitty';b.kitty_id=K.id;b.members=K.members.filter(m=>kitSel[m])}else{b.pay='account';b.account_id=+pay.split(':')[1];b.in_main=$('#inmain').checked}
   if(splitOn){const mode=$('#smode').value,ids=S.travellers.filter(t=>sel[t.id]).map(t=>t.id);
     b.split={mode,items:ids.map(i=>({traveller_id:i,value:mode==='amount'?amtStr(val[i],d):mode==='percent'?String(val[i]||'').trim():null}))}}
-  if(editing){const r=prompt('Reason for this correction (required)');if(!r||!r.trim())return;b.id=editing;b.reason=r}
+  if(editing){const r=await uiPrompt('Reason for this correction (required)',{required:true});if(!r)return;b.id=editing;b.reason=r}
   if(!await post(editing?'/api/expense_correct':'/api/expense',b))return;
-  cancelEdit(true);await load();
+  const what=(S.categories.find(c=>c.id===cat)||{}).name||'Expense',was=editing;
+  cancelEdit(true);await load();toast(`${was?'Corrected':'Saved'}: ${what}, ${fm(Math.round(+amount*10**d),cur)}`);
 }
-function cancelEdit(keep){editing=0;kitSel={};inMainTouched=false;$('#msg').textContent='';['#amt','#vendor','#note'].forEach(s=>$(s).value='');if(!keep){$('#country').value='';$('#city').value=''}sel={};val={};splitOn=false;$('#save').textContent='Save expense';$('#cancel').hidden=true;if(S&&!S.no_trip)addUI()}
+function setAddHead(){$('#addh').textContent=editing?'Correct expense #'+editing:'Add expense'}
+function cancelEdit(keep){editing=0;inMainTouched=false;cat=0;kitSel={};$('#msg').textContent='';['#amt','#vendor','#note'].forEach(s=>$(s).value='');if(!keep){$('#country').value='';$('#city').value=''}sel={};val={};splitOn=false;$('#save').textContent='Save expense';$('#cancel').hidden=true;if(S&&!S.no_trip)addUI()}
 function editExp(id){
   const e=S.expenses.find(x=>x.id===id);if(!e)return;
   cancelEdit();editing=id;inMainTouched=true;$('#inmain').checked=!!e.in_main;cur=e.currency;curPicked=true;cat=e.category_id;pay=e.pay==='cash'?'cash':e.pay==='other'?'other':e.pay==='kitty'?'kitty:'+e.kitty_id:'acct:'+e.account_id;
@@ -287,40 +414,57 @@ function editExp(id){
   else if(e.shares.length>1||(e.shares.length===1&&e.shares[0].traveller_id!==me)){splitOn=true;$('#smode').value='amount';sel={};val={};e.shares.forEach(s=>{sel[s.traveller_id]=true;val[s.traveller_id]=(s.share/10**dec(e.currency)).toFixed(dec(e.currency))})}
   $('#save').textContent='Save correction';$('#cancel').hidden=false;addUI();tab('add');scrollTo(0,0);
 }
-async function rev(kind,id){const r=prompt('Reason for reversing this entry (required)');if(!r||!r.trim())return;if(await post('/api/reverse',{kind,id,reason:r}))load()}
+async function rev(kind,id){const r=await uiPrompt('Reason for reversing this entry (required)',{required:true});if(!r)return;if(await post('/api/reverse',{kind,id,reason:r}))load()}
 
 /* ---------- Entries ---------- */
 function payLabel(e){return e.pay==='cash'?'Cash':e.pay==='account'?esc(e.acct||'Account'):e.pay==='kitty'?esc(e.kitty)+' kitty':'Paid by '+esc(e.payer)}
 function shareText(e){const me=meId();if(e.shares.length===1&&e.shares[0].traveller_id===me)return '';return (e.pay==='kitty'?' · Shared by: ':' · Split: ')+e.shares.map(s=>esc(tname(s.traveller_id))+' '+fm(s.share,e.currency)).join(', ')}
+function fval(k){const el=document.querySelector(`#fbar [data-k=${k}]`);return el.type==='checkbox'?el.checked:el.value.trim()}
+function fClear(){document.querySelectorAll('#fbar [data-k]').forEach(el=>el.type==='checkbox'?el.checked=false:el.value='');lpg=0;listUI()}
+function payKey(e){return e.pay==='account'?'acct:'+e.account_id:e.pay==='kitty'?'kitty:'+e.kitty_id:e.pay}
 function listUI(){
-  const q=$('#q').value.trim().toLowerCase(),showRev=$('#showrev').checked,closed=S.trip.status==='closed';
-  const L=S.expenses.filter(e=>(showRev||!e.reversed)&&(!q||[e.vendor,e.cat,e.country,e.city,e.note].join(' ').toLowerCase().includes(q)));
-  const size=30,pages=Math.max(1,Math.ceil(L.length/size));if(lpg>=pages)lpg=pages-1;
+  const closed=S.trip.status==='closed',f={from:fval('from'),to:fval('to'),cat:fval('cat'),pay:fval('pay'),vendor:fval('vendor').toLowerCase(),note:fval('note').toLowerCase(),rev:fval('rev')};
+  fillSel('#fbar [data-k=cat]','<option value="">All categories</option>'+Object.entries(GROUPS).map(([g,l])=>{const C=S.categories.filter(c=>c.grp===g);return C.length?`<optgroup label="${l}">${C.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</optgroup>`:''}).join(''));
+  const pays=[...new Map(S.expenses.map(e=>[payKey(e),e.pay==='other'?'Paid by someone else':payLabel(e)])).entries()];
+  fillSel('#fbar [data-k=pay]','<option value="">Any payment</option>'+pays.map(([k,l])=>`<option value="${k}">${l}</option>`).join(''));
+  const pf=fval('pay'),hit=e=>(!f.from||e.date>=f.from)&&(!f.to||e.date<=f.to)&&(!f.cat||e.category_id===+f.cat)&&(!pf||payKey(e)===pf)
+    &&(!f.vendor||(e.vendor||'').toLowerCase().includes(f.vendor))&&(!f.note||[e.note,e.country,e.city].join(' ').toLowerCase().includes(f.note));
+  const live=S.expenses.filter(e=>!e.reversed&&hit(e)),L=S.expenses.filter(e=>(f.rev||!e.reversed)&&hit(e));
+  const filtered=f.from||f.to||f.cat||pf||f.vendor||f.note,mine=live.reduce((a,e)=>a+((e.res||{}).my_rm||0),0),pend=live.filter(e=>(e.res||{}).my_rm==null).length;
+  $('#fsum').innerHTML=filtered?`<b>${live.length}</b> ${live.length===1?'entry':'entries'} found, my share <b>${rm(mine)}</b>${pend?` plus ${pend} pending`:''}.`:'';
+  const size=+$('#lsize').value||20,pages=Math.max(1,Math.ceil(L.length/size));if(lpg>=pages)lpg=pages-1;
+  const dayTot={},dayPend={};live.forEach(e=>{const v=e.res||{};if(v.my_rm!=null)dayTot[e.date]=(dayTot[e.date]||0)+v.my_rm;else dayPend[e.date]=1});
+  let lastDay='';
   $('#list').innerHTML=L.slice(lpg*size,lpg*size+size).map(e=>{const v=e.res||{},r=!!e.reversed;
     const my=r?'':v.pending?'<small class="warn">RM pending</small>':`<small class="mut">My share ${rm(v.my_rm)}</small>`;
-    return `<div class="item${r?' rev':''}"><div><span class="${r?'t':''}">#${e.id} ${esc(e.cat)}${e.vendor?' · '+esc(e.vendor):''}</span>${e.replaces_id?` <small>(corrects #${e.replaces_id})</small>`:''}<br><small>${e.date} · ${payLabel(e)}${e.country||e.city?' · '+esc([e.country,e.city].filter(Boolean).join(' / ')):''}${shareText(e)}${e.note?' · '+esc(e.note):''}${r?' · Reversed: '+esc(e.reversed):''}</small></div><div><span class="${r?'t':''}">${fm(e.amount,e.currency)}</span><br>${my}${!r&&e.pay==='account'?`<br><small class="mut">${e.in_main?'Already in main tracker':'Not in main tracker yet'}</small>${closed?'':`<button class="x" onclick="inMain('expense',${e.id},${e.in_main?0:1})">change</button>`}`:''}${!r&&!closed?`<br><button class="x" onclick="editExp(${e.id})">edit</button><button class="x" onclick="rev('expense',${e.id})">reverse</button>`:''}</div></div>`}).join('')||'<p class="mut">No entries yet.</p>';
-  $('#pager').innerHTML=L.length>size?`<button class="chip sm" ${lpg?'':'disabled'} onclick="lpg--;listUI()">Previous</button><span class="mut">Page ${lpg+1} of ${pages}</span><button class="chip sm" ${lpg+1<pages?'':'disabled'} onclick="lpg++;listUI()">Next</button>`:'';
+    const head=e.date===lastDay?'':`<div class="day"><span>${shortDate(e.date)}</span><span>${rm(dayTot[e.date]||0)}${dayPend[e.date]?' + pending':''}</span></div>`;lastDay=e.date;
+    return head+`<div class="item${r?' rev':''}"><div>${dotOf(e.grp)}<span class="${r?'t':''}">${esc(e.cat)}${e.vendor?' · '+esc(e.vendor):''}</span>${e.replaces_id?` <small>(corrects #${e.replaces_id})</small>`:''}<br><small>#${e.id} · ${payLabel(e)}${e.country||e.city?' · '+esc([e.country,e.city].filter(Boolean).join(' / ')):''}${shareText(e)}${e.note?' · '+esc(e.note):''}${!r&&e.pay==='account'&&e.in_main?' · in daily tracker':''}${r?' · Reversed: '+esc(e.reversed):''}</small></div><div class="amt"><div><span class="${r?'t':''}">${fm(e.amount,e.currency)}</span><br>${my}</div>${!r&&!closed?moreMenu([['Edit',`editExp(${e.id})`],e.pay==='account'?[e.in_main?'Not in daily tracker yet':'Already in daily tracker',`inMain('expense',${e.id},${e.in_main?0:1})`]:null,['Reverse',`rev('expense',${e.id})`]]):''}</div></div>`}).join('')||`<p class="note">${filtered?'No entries match these filters.':'No entries yet.'}</p>`;
+  $('#pager').innerHTML=L.length>size?`<button class="chip sm" ${lpg?'':'disabled'} onclick="lpg--;listUI()">Previous</button><span class="note" style="margin:0">Page ${lpg+1} of ${pages}</span><button class="chip sm" ${lpg+1<pages?'':'disabled'} onclick="lpg++;listUI()">Next</button>`:'';
 }
 
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function shortDate(d){const [y,m,dd]=d.split('-').map(Number),t=new Date(Date.UTC(y,m-1,dd));return `${DOW[t.getUTCDay()]} ${dd} ${MON[m-1]}${y!==+S.today.slice(0,4)?' '+y:''}`}
 /* ---------- Cash ---------- */
 const kindName={counter:'Bought at a counter',atm:'ATM withdrawal',leftover:'Left over from an earlier trip',swap:'Changed from'};
-function rateText(rmv,amt,c){if(rmv==null||!amt)return '';const per=rmv/100/(amt/10**dec(c));let b=1;while(per*b<1&&b<1e6)b*=10;return `${lab(c)} ${b.toLocaleString('en-US')} = RM ${(per*b).toFixed(per*b<10?4:2)}`}
+function rateText(rmv,amt,c){if(rmv==null||rmv<=0||!amt)return ''; // notes at RM 0 (left over from an earlier trip) have no rate
+  const per=rmv/100/(amt/10**dec(c));let b=1;while(per*b<1&&b<1e6)b*=10;return `${lab(c)} ${b.toLocaleString('en-US')} = RM ${(per*b).toFixed(per*b<10?4:2)}`}
 function cashUI(){
   const F=foreign(),opts=F.map(c=>`<option>${esc(c)}</option>`).join(''),acc='<option value="">Account (optional)</option>'+S.accounts.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');
-  ['#b_cur','#a_cur','#l_cur','#w_from','#w_to','#cv_cur'].forEach(s=>{const v=$(s).value;$(s).innerHTML=s==='#cv_cur'?'<option>MYR</option>'+opts:opts;if(v)$(s).value=v});
+  ['#b_cur','#a_cur','#l_cur','#w_from','#w_to','#cv_cur'].forEach(s=>fillSel(s,s==='#cv_cur'?'<option>MYR</option>'+opts:opts));
   if(F.length>1&&$('#w_to').value===$('#w_from').value)$('#w_to').value=F.find(c=>c!==$('#w_from').value);
-  ['#b_acct','#a_acct'].forEach(s=>{const v=$(s).value;$(s).innerHTML=acc;if(v)$(s).value=v});
+  ['#b_acct','#a_acct'].forEach(s=>fillSel(s,acc));
   const W=S.L.wallets;
   $('#wallets').innerHTML=F.length?`<table><tr><th>Currency</th><th>Notes held</th><th>RM cost of notes</th><th>Your cost rate</th></tr>${F.map(c=>{const w=W[c]||{amt:0,rm:0,pending:false};return `<tr><td>${esc(c)}</td><td>${fm(w.amt,c)}</td><td>${w.pending?'<span class="warn">Pending</span>':rm(w.rm)}</td><td>${w.pending||!w.amt?'':rateText(w.rm,w.amt,c)}</td></tr>`}).join('')}</table>`:'<p class="mut">Add a foreign currency under Settings first.</p>';
   const closed=S.trip.status==='closed';
   kittyUI(closed);
   $('#cashlist').innerHTML=S.cash.map(x=>{const r=!!x.reversed,v=x.res||{};
     const what=x.kind==='swap'?`Changed ${fm(x.from_amount,x.from_currency)} into ${fm(x.amount,x.currency)}`:`${kindName[x.kind]}: ${fm(x.amount,x.currency)}`;
-    const rmv=r?'':v.pending?'<small class="warn">RM pending</small>':`<small class="mut">${rm(v.rm)} · ${rateText(v.rm,x.amount,x.currency)}</small>`;
-    return `<div class="item${r?' rev':''}"><div><span class="${r?'t':''}">C#${x.id} ${what}</span><br><small>${x.date}${x.acct?' · '+esc(x.acct):''}${x.note?' · '+esc(x.note):''}${r?' · Reversed: '+esc(x.reversed):''}</small></div><div>${rmv}${!r&&!closed?`<br><button class="x" onclick="rev('cash_in',${x.id})">reverse</button>`:''}${!r&&(x.kind==='counter'||x.kind==='atm')?`<br><small class="mut">${x.in_main?'Already in main tracker':'Not in main tracker yet'}</small>${closed?'':`<button class="x" onclick="inMain('cash_in',${x.id},${x.in_main?0:1})">change</button>`}`:''}</div></div>`}).join('')||'<p class="mut">No cash recorded yet.</p>';
+    const rt=rateText(v.rm,x.amount,x.currency),rmv=r?'':v.pending?'<small class="warn">RM pending</small>':`<small class="mut">${rm(v.rm)}${rt?' · '+rt:''}</small>`;
+    return `<div class="item${r?' rev':''}"><div><span class="${r?'t':''}">C#${x.id} ${what}</span><br><small>${x.date}${x.acct?' · '+esc(x.acct):''}${x.note?' · '+esc(x.note):''}${!r&&x.in_main?' · in daily tracker':''}${r?' · Reversed: '+esc(x.reversed):''}</small></div><div class="amt"><div>${rmv}</div>${!r&&!closed?moreMenu([(x.kind==='counter'||x.kind==='atm')?[x.in_main?'Not in daily tracker yet':'Already in daily tracker',`inMain('cash_in',${x.id},${x.in_main?0:1})`]:null,['Reverse',`rev('cash_in',${x.id})`]]):''}</div></div>`}).join('')||'<p class="mut">No cash recorded yet.</p>';
 }
 function kittyUI(closed){
-  const kv=$('#k_cur').value;$('#k_cur').innerHTML=foreign().map(c=>`<option>${esc(c)}</option>`).join('');if(kv)$('#k_cur').value=kv;
+  $('#kitty-h').textContent='Kitties'+(S.kitties.length?` (${S.kitties.map(k=>k.name+' '+fm(k.state.notes,k.currency)).join(', ')})`:'');
+  fillSel('#k_cur',foreign().map(c=>`<option>${esc(c)}</option>`).join(''));
   $('#k_mem').innerHTML='<span class="mut">Members:</span> <span class="tag">'+esc(tname(meId()))+' (you)</span>'+others().map(t=>`<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" class="kmem" value="${t.id}" checked>${esc(t.name)}</label>`).join('');
   const tot=(kid,f)=>{const o={};S.kitty_moves.filter(x=>!x.reversed&&x.kitty_id===kid&&f(x)).forEach(x=>o[x.traveller_id]=(o[x.traveller_id]||0)+x.amount);return o};
   $('#kitties').innerHTML=S.kitties.map(k=>{const st=k.state,c=k.currency,put=tot(k.id,x=>x.kind==='topup'),back=tot(k.id,x=>x.kind==='return'),spent={};
@@ -330,39 +474,54 @@ function kittyUI(closed){
     const nonm=S.travellers.filter(t=>!k.members.includes(t.id));
     return `<div class="box"><div class="row" style="justify-content:space-between"><b>${esc(k.name)} kitty</b><span>Notes in the kitty <b>${fm(st.notes,c)}</b></span></div>
       <table><tr><th>Member</th><th>Put in</th><th>Share of spending</th><th>Taken back</th><th>Balance</th></tr>${rows}</table>
-      <p class="mut" style="font-size:14px;margin:8px 0">${my.amt>0?`Your balance of ${fm(my.amt,c)} cost you ${my.pending?'an amount still pending':rm(my.rm)}.`:my.amt<0?`You have spent ${fm(-my.amt,c)} more than you put in. It is valued at ${my.pending?'a rate still pending':rm(-my.rm)} until you top up.`:'You have nothing left in this kitty.'} A negative balance means that member has used other members' money.</p>
-      ${closed?'':`<div class="row"><select id="km_who_${k.id}" aria-label="Member">${k.members.map(m=>`<option value="${m}">${esc(tname(m))}</option>`).join('')}</select><select id="km_kind_${k.id}" aria-label="Top-up or return"><option value="topup">put in</option><option value="return">took back</option></select><input id="km_amt_${k.id}" class="num s" inputmode="decimal" placeholder="Amount (${esc(c)})"><input type="date" id="km_date_${k.id}" value="${S.today}" max="${S.max_date}"><button class="go" onclick="kittyMove(${k.id})">Save</button></div>
+      <p class="note" style="margin:8px 0">${my.amt>0?`Your balance of ${fm(my.amt,c)} cost you ${my.pending?'an amount still pending':rm(my.rm)}.`:my.amt<0?`You have spent ${fm(-my.amt,c)} more than you put in. It is valued at ${my.pending?'a rate still pending':rm(-my.rm)} until you top up.`:'You have nothing left in this kitty.'} A negative balance means that member has used other members' money.</p>
+      ${closed?'':`<div class="lab">Top up or take back, for one member or many at once</div>
+      <div class="row"><select id="km_kind_${k.id}" aria-label="Top-up or return" onchange="kmTotal(${k.id})"><option value="topup">put in</option><option value="return">took back</option></select><input type="date" id="km_date_${k.id}" value="${S.today}" max="${S.max_date}" aria-label="Date"><input id="km_note_${k.id}" maxlength="200" placeholder="Note (optional)" style="flex:1 1 140px" aria-label="Note"></div>
+      <div class="row"><input id="km_same_${k.id}" class="num s" inputmode="decimal" placeholder="Same amount (${esc(c)})" aria-label="Same amount for everyone"><button class="chip sm" onclick="kmFill(${k.id})">Fill every member</button><button class="x" onclick="kmFill(${k.id},true)">clear</button></div>
+      <table>${k.members.map(m=>`<tr><td>${esc(tname(m))}${m===me?' (you)':''}</td><td><input id="km_amt_${k.id}_${m}" class="num s km_${k.id}" data-m="${m}" inputmode="decimal" placeholder="${esc(c)}" aria-label="Amount for ${esc(tname(m))}" oninput="kmTotal(${k.id})"></td></tr>`).join('')}</table>
+      <div class="row"><button class="go" onclick="kittyMoves(${k.id})">Save</button><span class="mut" id="km_tot_${k.id}"></span></div>
       ${nonm.length?`<div class="row"><select id="km_add_${k.id}" aria-label="Traveller to add">${nonm.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select><button class="chip sm" onclick="kittyMember(${k.id})">Add to this kitty</button></div>`:''}`}
-      <details><summary>Top-ups and returns</summary>${S.kitty_moves.filter(x=>x.kitty_id===k.id).map(x=>{const r=!!x.reversed,v=x.res||{};return `<div class="item${r?' rev':''}"><div><span class="${r?'t':''}">K#${x.id} ${esc(x.name)} ${x.kind==='topup'?'put in':'took back'}</span><br><small>${x.date}${x.note?' · '+esc(x.note):''}${r?' · Reversed: '+esc(x.reversed):''}</small></div><div>${fm(x.amount,c)}${!r&&v.over?'<br><small class="bad">More than the balance</small>':''}${!r&&x.traveller_id===me&&v.rm!=null?`<br><small class="mut">${rm(v.rm)}</small>`:''}${!r&&!closed?`<br><button class="x" onclick="rev('kitty_move',${x.id})">reverse</button>`:''}</div></div>`}).join('')||'<p class="mut">None yet.</p>'}</details></div>`}).join('')||'<p class="mut">No kitty yet.</p>';
+      <details><summary>Top-ups and returns</summary>${S.kitty_moves.filter(x=>x.kitty_id===k.id).map(x=>{const r=!!x.reversed,v=x.res||{};return `<div class="item${r?' rev':''}"><div><span class="${r?'t':''}">K#${x.id} ${esc(x.name)} ${x.kind==='topup'?'put in':'took back'}</span><br><small>${x.date}${x.note?' · '+esc(x.note):''}${r?' · Reversed: '+esc(x.reversed):''}</small></div><div class="amt"><div>${fm(x.amount,c)}${!r&&v.over?'<br><small class="bad">More than the balance</small>':''}${!r&&x.traveller_id===me&&v.rm!=null?`<br><small class="mut">${rm(v.rm)}</small>`:''}</div>${!r&&!closed?moreMenu([['Reverse',`rev('kitty_move',${x.id})`]]):''}</div></div>`}).join('')||'<p class="mut">None yet.</p>'}</details></div>`}).join('')||'<p class="mut">No kitty yet.</p>';
 }
 async function kittyAdd(){
   const b={name:$('#k_name').value,currency:$('#k_cur').value,members:[...document.querySelectorAll('.kmem:checked')].map(x=>+x.value)};
   if(await post('/api/kitty_add',b)){$('#k_name').value='';load()}
 }
-async function kittyMove(id){
-  const k=S.kitties.find(x=>x.id===id),b={kitty_id:id,traveller_id:+$('#km_who_'+id).value,kind:$('#km_kind_'+id).value,amount:amtStr($('#km_amt_'+id).value,dec(k.currency)),date:$('#km_date_'+id).value};
-  if(!b.amount){alert('Enter the amount.');return}
-  if(await post('/api/kitty_move',b))load();
+function kmFill(id,clear){
+  const v=clear?'':$('#km_same_'+id).value.trim();
+  if(!clear&&!v){uiAlert('Enter the amount to fill first.');return}
+  document.querySelectorAll('.km_'+id).forEach(el=>el.value=v);if(clear)$('#km_same_'+id).value='';kmTotal(id);
+}
+function kmTotal(id){
+  const k=S.kitties.find(x=>x.id===id),d=dec(k.currency);let n=0,t=0,bad=0;
+  document.querySelectorAll('.km_'+id).forEach(el=>{if(!el.value.trim())return;const v=calc(el.value,d);if(isNaN(v)||v<=0)bad++;else{n++;t+=Math.round(v*10**d)}});
+  $('#km_tot_'+id).innerHTML=bad?'<span class="bad">'+bad+' amount'+(bad===1?' is':'s are')+' not valid.</span>':n?`${n} ${n===1?'member':'members'} ${$('#km_kind_'+id).value==='topup'?'put in':'take back'} ${fm(t,k.currency)} in total.`:'';
+}
+async function kittyMoves(id){
+  const k=S.kitties.find(x=>x.id===id),items=[];
+  for(const el of document.querySelectorAll('.km_'+id)){if(!el.value.trim())continue;const a=amtStr(el.value,dec(k.currency));if(!a){uiAlert('The amount for '+tname(+el.dataset.m)+' is not valid.');el.focus();return}items.push({traveller_id:+el.dataset.m,amount:a})}
+  if(!items.length){uiAlert('Enter an amount for at least one member.');return}
+  const b={kitty_id:id,kind:$('#km_kind_'+id).value,date:$('#km_date_'+id).value,note:$('#km_note_'+id).value,items};
+  if(await post('/api/kitty_moves',b))load();
 }
 async function kittyMember(id){if(await post('/api/kitty_member',{kitty_id:id,traveller_id:+$('#km_add_'+id).value}))load()}
 async function cashSave(kind,p){
   const c=$('#'+p+'_cur').value,b={kind,date:$('#'+p+'_date').value,currency:c,amount:amtStr($('#'+p+'_amt').value,dec(c)),note:($('#'+p+'_note')||{}).value||''};
-  if(!c){alert('Add a foreign currency under Settings first.');return}
-  if(!b.amount){alert('Enter the foreign amount.');return}
-  if(kind==='counter'||kind==='atm'){b.rm=$('#'+p+'_rm').value?amtStr($('#'+p+'_rm').value,2):'';b.account_id=$('#'+p+'_acct').value?+$('#'+p+'_acct').value:null;if(kind==='counter'&&!b.rm){alert('Enter the RM you paid.');return}}
+  if(!c){uiAlert('Add a foreign currency under Settings first.');return}
+  if(!b.amount){uiAlert('Enter the foreign amount.');return}
+  if(kind==='counter'||kind==='atm'){b.rm=$('#'+p+'_rm').value?amtStr($('#'+p+'_rm').value,2):'';b.account_id=$('#'+p+'_acct').value?+$('#'+p+'_acct').value:null;if(kind==='counter'&&!b.rm){uiAlert('Enter the RM you paid.');return}}
   if(await post('/api/cash',b)){['_amt','_rm','_note'].forEach(k=>{const el=$('#'+p+k);if(el)el.value=''});load()}
 }
 async function swapSave(){
   const f=$('#w_from').value,t=$('#w_to').value,b={date:$('#w_date').value,from_currency:f,to_currency:t,from_amount:amtStr($('#w_famt').value,dec(f)),to_amount:amtStr($('#w_tamt').value,dec(t))};
-  if(!b.from_amount||!b.to_amount){alert('Enter both amounts.');return}
+  if(!b.from_amount||!b.to_amount){uiAlert('Enter both amounts.');return}
   if(await post('/api/swap',b)){$('#w_famt').value='';$('#w_tamt').value='';load()}
 }
 
-/* ---------- Pending RM ---------- */
+/* ---------- Pending ---------- */
 function pendUI(){
   const closed=S.trip.status==='closed',L=S.L;
-  const cards=S.expenses.filter(e=>!e.reversed&&e.pay==='account'&&e.currency!=='MYR'&&e.confirmed==null);
-  const atms=S.cash.filter(x=>!x.reversed&&x.kind==='atm'&&x.rm_sen==null&&x.confirmed==null);
+  const {cards,atms}=keyIns();
   const inp=(k,id)=>closed?'':`<input id="pf_${k}_${id}" class="num s" inputmode="decimal" placeholder="RM"><button class="chip sm" onclick="confirmRm('${k}',${id})">Save</button>`;
   let h=cards.map(e=>`<div class="item"><div>#${e.id} ${esc(e.cat)}${e.vendor?' · '+esc(e.vendor):''}<br><small>${e.date} · ${esc(e.acct||'')}${shareText(e)}</small></div><div>${fm(e.amount,e.currency)}<br>${inp('expense',e.id)}</div></div>`).join('')
    +atms.map(x=>`<div class="item"><div>C#${x.id} ATM withdrawal<br><small>${x.date}${x.acct?' · '+esc(x.acct):''}</small></div><div>${fm(x.amount,x.currency)}<br>${inp('cash_in',x.id)}</div></div>`).join('');
@@ -375,28 +534,48 @@ function pendUI(){
    .concat(S.cash.filter(x=>!x.reversed&&x.kind==='atm'&&(x.confirmed!=null||x.rm_sen!=null)).map(x=>({k:'cash_in',id:x.id,t:`C#${x.id} ATM withdrawal`,d:x.date,a:fm(x.amount,x.currency),r:x.confirmed!=null?x.confirmed:x.rm_sen})));
   $('#conflist').innerHTML=done.map(x=>`<div class="item"><div>${x.t}<br><small>${x.d} · ${x.a}</small></div><div>${rm(x.r)}${closed?'':`<br><button class="x" onclick="reconfirm('${x.k}',${x.id})">change</button>`}</div></div>`).join('')||'<p class="mut">None yet.</p>';
 }
-async function confirmRm(k,id){const v=amtStr($(`#pf_${k}_${id}`).value,2);if(!v||+v<=0){alert('Enter the RM amount from your statement.');return}if(await post('/api/confirm',{kind:k,id,rm:v}))load()}
-async function reconfirm(k,id){const v=prompt('The corrected RM amount');if(!v)return;const r=prompt('Reason for changing it (required)');if(!r||!r.trim())return;if(await post('/api/confirm',{kind:k,id,rm:amtStr(v,2),reason:r}))load()}
+async function confirmRm(k,id){const v=amtStr($(`#pf_${k}_${id}`).value,2);if(!v||+v<=0){uiAlert('Enter the RM amount from your statement.');return}if(await post('/api/confirm',{kind:k,id,rm:v}))load()}
+async function reconfirm(k,id){const v=await uiPrompt('The corrected RM amount',{required:true,max:20});if(!v)return;const r=await uiPrompt('Reason for changing it (required)',{required:true});if(!r)return;if(await post('/api/confirm',{kind:k,id,rm:amtStr(v,2),reason:r}))load()}
 
 /* ---------- Travellers ---------- */
+/* How one traveller's balance is worked out: shared spending by category, then settlements, ending with the balance. */
+function workUI(t,p,pi){
+  const Sc=S.L.settle,mv=(S.L.pool_moves||{})[t.id]||[],ex={},sets={},n=esc(t.name);
+  S.expenses.forEach(e=>ex[e.id]=e);S.settlements.forEach(x=>sets[x.id]=x);
+  const cats={},order=S.categories.map(c=>c.name);let theirs=0,mine=0;
+  mv.filter(m=>m.kind==='expense').forEach(m=>{const c=(ex[m.id]||{}).cat||'?',o=cats[c]=cats[c]||{t:0,m:0,n:0};o.n++;if(m.amt>0){o.t+=m.amt;theirs+=m.amt}else{o.m-=m.amt;mine-=m.amt}});
+  const names=Object.keys(cats).sort((a,b)=>(order.indexOf(a)+1||999)-(order.indexOf(b)+1||999));
+  const sl=mv.filter(m=>m.kind==='settlement'),net=theirs-mine,bal=net+sl.reduce((a,m)=>a+m.amt,0);
+  const f=v=>fm(v,Sc),sg=v=>v<0?'&minus; '+f(-v):f(v);
+  if(!mv.length&&!pi.length)return '';
+  return `<details style="margin:0 0 10px"><summary class="note">How ${n}'s balance is worked out</summary>
+   ${names.length?`<table><tr><th>Category</th><th>${n}'s share of bills you paid</th><th>Your share of bills ${n} paid</th></tr>${names.map(c=>`<tr><td>${esc(c)}</td><td>${cats[c].t?f(cats[c].t):''}</td><td>${cats[c].m?f(cats[c].m):''}</td></tr>`).join('')}
+   <tr><td><b>Total</b></td><td><b>${f(theirs)}</b></td><td><b>${f(mine)}</b></td></tr></table>`:''}
+   <div class="cl"><span>From shared spending${mine?` (${f(theirs)} less ${f(mine)})`:''}</span><span>${sg(net)}</span></div>
+   ${sl.map(m=>{const x=sets[m.id]||{};return `<div class="cl"><span>S#${m.id} ${x.direction==='in'?'Received from '+n:'Paid to '+n} <small class="mut">${x.date||''}</small></span><span>${sg(m.amt)}</span></div>`}).join('')}
+   <div class="cl"><span><b>${bal>0?n+' owes you':bal<0?'You owe '+n:'Settled'}</b></span><span><b>${f(Math.abs(bal))}</b></span></div>
+   ${pi.length?`<p class="warn" style="font-size:14px;margin:6px 0 0">Not in the balance yet: ${pi.map(x=>`E#${x.expense_id} ${fm(Math.abs(x.amount),x.currency)} ${x.amount>0?'owed to you':'you owe'}. ${esc(x.why)}`).join(' ')}</p>`:''}
+   ${S.kitties.some(k=>k.members.includes(t.id))?`<p class="note" style="margin:6px 0 0">Kitty spends are not in this balance. See Add, Kitties.</p>`:''}
+   ${mv.some(m=>m.kind==='expense'&&(ex[m.id]||{}).currency!==Sc)?`<p class="note" style="margin:6px 0 0">Other currencies are converted through their RM at your quoted ${esc(Sc)} rate.</p>`:''}</details>`;
+}
 function friendsUI(){
   const O=others(),L=S.L,Sc=L.settle,closed=S.trip.status==='closed';
-  if(!O.length){$('#balances').innerHTML='<p class="mut">Add the people travelling with you under Settings to split bills and track who owes whom.</p>'}
-  else $('#balances').innerHTML=(Sc?`<p class="mut" style="font-size:14px">Balances are kept in ${esc(Sc)}. A shared bill in another currency is turned into ${esc(Sc)} through its RM, at the ${esc(Sc)} rate you quote to friends.</p>`:'<p class="warn">Choose the settlement currency under Settings.</p>')
+  if(!O.length){$('#balances').innerHTML='<div class="card"><h2>Balances</h2><p class="mut">Add the people travelling with you under Settings to split bills and track who owes whom.</p></div>'}
+  else $('#balances').innerHTML=(Sc?`<p class="note">Balances in ${esc(Sc)}. Bills in other currencies convert through their RM.</p>`:'<div class="box"><span class="warn">Choose the settlement currency under Settings.</span></div>')
    +O.map(t=>{const p=L.pools[t.id]||{amt:0,rm:0,pending:false},pi=L.pend_items.filter(x=>x.traveller_id===t.id);
      const line=p.amt>0?`${esc(t.name)} owes you <b>${fm(p.amt,Sc)}</b>`:p.amt<0?`You owe ${esc(t.name)} <b>${fm(-p.amt,Sc)}</b>`:`${esc(t.name)} and you are settled`;
-     return `<div class="item"><div>${line}${p.pending&&p.amt?' <small class="warn">(RM still pending)</small>':''}${pi.length?`<br><small class="warn">Plus ${pi.map(x=>fm(Math.abs(x.amount),x.currency)+(x.amount>0?' owed to you':' you owe')).join(', ')} not converted yet</small>`:''}</div><div><small class="mut">${p.pending||!p.amt?'':'Booked at '+rm(Math.abs(p.rm))}</small></div></div>`}).join('');
-  const sv=$('#s_who').value;$('#s_who').innerHTML=O.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');if(sv)$('#s_who').value=sv;
-  const mv=$('#s_method').value;$('#s_method').innerHTML=`<option value="cash">in ${esc(Sc||'foreign')} cash</option><option value="rm">in RM</option>`;if(mv)$('#s_method').value=mv;$('#s_rmrow').hidden=$('#s_method').value!=='rm';
+     return `<div class="card"><div class="item" style="border:0;padding-top:0"><div>${line}${p.pending&&p.amt?' <small class="warn">(RM still pending)</small>':''}${pi.length?`<br><small class="warn">Plus ${pi.map(x=>fm(Math.abs(x.amount),x.currency)+(x.amount>0?' owed to you':' you owe')).join(', ')} not converted yet</small>`:''}</div><div><small class="mut">${p.pending||!p.amt?'':'Booked at '+rm(Math.abs(p.rm))}</small></div></div>`+workUI(t,p,pi)+'</div>'}).join('');
+  fillSel('#s_who',O.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join(''));
+  fillSel('#s_method',`<option value="cash">in ${esc(Sc||'foreign')} cash</option><option value="rm">in RM</option>`);$('#s_rmrow').hidden=$('#s_method').value!=='rm';
   $('#s_amt').placeholder='Amount ('+(Sc||'?')+')';
-  const av=$('#s_acct').value;$('#s_acct').innerHTML='<option value="">Account (optional)</option>'+S.accounts.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');if(av)$('#s_acct').value=av;
+  fillSel('#s_acct','<option value="">Account (optional)</option>'+S.accounts.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join(''));
   $('#setlist').innerHTML=S.settlements.map(x=>{const r=!!x.reversed,v=x.res||{};
-    return `<div class="item${r?' rev':''}"><div><span class="${r?'t':''}">S#${x.id} ${x.direction==='in'?'Received from':'Paid to'} ${esc(x.name)}</span><br><small>${x.date} · ${x.method==='cash'?'in cash':'in RM, '+rm(x.rm_sen)}${x.note?' · '+esc(x.note):''}${r?' · Reversed: '+esc(x.reversed):''}</small></div><div>${fm(x.amount,Sc)}<br>${r?'':v.over?'<small class="bad">More than owed</small>':v.fx==null?'<small class="warn">RM pending</small>':v.fx?`<small class="mut">Difference ${rm(v.fx)}</small>`:''}${!r&&!closed?`<br><button class="x" onclick="rev('settlement',${x.id})">reverse</button>`:''}</div></div>`}).join('')||'<p class="mut">No settlements yet.</p>';
+    return `<div class="item${r?' rev':''}"><div><span class="${r?'t':''}">S#${x.id} ${x.direction==='in'?'Received from':'Paid to'} ${esc(x.name)}</span><br><small>${x.date} · ${x.method==='cash'?'in cash':'in RM, '+rm(x.rm_sen)}${x.note?' · '+esc(x.note):''}${r?' · Reversed: '+esc(x.reversed):''}</small></div><div class="amt"><div>${fm(x.amount,Sc)}<br>${r?'':v.over?'<small class="bad">More than owed</small>':v.fx==null?'<small class="warn">RM pending</small>':v.fx?`<small class="mut">Difference ${rm(v.fx)}</small>`:''}</div>${!r&&!closed?moreMenu([['Reverse',`rev('settlement',${x.id})`]]):''}</div></div>`}).join('')||'<p class="mut">No settlements yet.</p>';
 }
 async function settleSave(){
   const Sc=S.L.settle,b={traveller_id:+$('#s_who').value,direction:$('#s_dir').value,amount:amtStr($('#s_amt').value,dec(Sc)),method:$('#s_method').value,date:$('#s_date').value,note:$('#s_note').value};
-  if(!b.amount){alert('Enter the amount.');return}
-  if(b.method==='rm'){b.rm=amtStr($('#s_rm').value,2);b.account_id=$('#s_acct').value?+$('#s_acct').value:null;if(!b.rm){alert('Enter the RM amount.');return}}
+  if(!b.amount){uiAlert('Enter the amount.');return}
+  if(b.method==='rm'){b.rm=amtStr($('#s_rm').value,2);b.account_id=$('#s_acct').value?+$('#s_acct').value:null;if(!b.rm){uiAlert('Enter the RM amount.');return}}
   if(await post('/api/settle',b)){['#s_amt','#s_rm','#s_note'].forEach(s=>$(s).value='');load()}
 }
 
@@ -415,7 +594,7 @@ async function ratesUI(){
   let cross='';
   const Fq=F.filter(c=>per(c));
   for(let i=0;i<Fq.length;i++)for(let j=0;j<Fq.length;j++){if(i===j)continue;const a=Fq[i],b=Fq[j],pa=per(a),pb=per(b),k=blk(pa);cross+=`<div class="cl"><span>${a} ${k.toLocaleString('en-US')}</span><span>${b} ${(pa*k/pb).toLocaleString('en-US',{maximumFractionDigits:dec(b)})}</span></div>`}
-  $('#rates').innerHTML=F.length?`<p class="mut" style="font-size:14px">The quoted rate uses only cash bought for this trip: counter purchases, confirmed ATM withdrawals and currency swaps. Leftover notes at RM 0 are left out. Your cost rate includes them.</p><table><tr><th>Currency</th><th>Quoted rate</th><th>Reverse</th><th>Your cost rate</th></tr>${rows}</table>`
+  $('#rates').innerHTML=F.length?`<p class="note">Quoted rate: cash bought for this trip only. Your cost rate also counts leftover notes.</p><table><tr><th>Currency</th><th>Quoted rate</th><th>Reverse</th><th>Your cost rate</th></tr>${rows}</table>`
    +(pend.length?`<p class="warn" style="font-size:14px">${pend.length} ATM ${pend.length===1?'withdrawal has':'withdrawals have'} no RM yet and ${pend.length===1?'is':'are'} left out of these rates.</p>`:'')
    +(cross?'<h3>Cross rates</h3>'+cross:''):'<p class="mut">Add a foreign currency under Settings first.</p>';
   $('#buys').innerHTML=R.buys.map(x=>`<div class="cl"><span>${x.date} · ${x.kind==='swap'?'From '+fm(x.from_amount,x.from_currency):esc(kindName[x.kind])}</span><span>${fm(x.amount,x.currency)} · ${x.rm==null?'<span class="warn">RM pending</span>':rm(x.rm)}</span></div>`).join('')||'<p class="mut">None.</p>';
@@ -434,33 +613,44 @@ function convUI(){
 function sumUI(){
   const L=S.L,T=L.totals,t=S.trip,closed=t.status==='closed',rp=S.report;
   const pf=Object.entries(L.pending.foreign);
-  const list=(o,sortKey)=>Object.entries(o).sort(sortKey||((a,b)=>b[1]-a[1])).map(([k,v])=>`<div class="cl"><span>${esc(k)}</span><span>${rm(v)}</span></div>`).join('')||'<p class="mut">Nothing confirmed yet.</p>';
+  const list=(o,sortKey,g)=>Object.entries(o).sort(sortKey||((a,b)=>b[1]-a[1])).map(([k,v])=>`<div class="cl"><span>${g?dotOf(g):''}${esc(k)}</span><span>${rm(v)}</span></div>`).join('')||'<p class="mut">Nothing confirmed yet.</p>';
   const days=t.start_date&&t.end_date?Math.round((new Date(t.end_date)-new Date(t.start_date))/864e5)+1:0;
   const bud=t.budget_sen?`<div class="cl"><span>Budget</span><span>${rm(T.total)} of ${rm(t.budget_sen)}</span></div><div class="bar"><i class="${T.total>t.budget_sen?'over':''}" style="width:${Math.min(T.total/t.budget_sen*100,100)}%"></i></div>`:'';
   const left=Object.entries(L.wallets).filter(([c,w])=>w.amt>0);
-  $('#sum').innerHTML=`<div class="stats"><div><small>${closed?'Trip total':'Trip total if closed today'}</small><b>${rm(T.total)}</b></div><div><small>My share of spending</small><b>${rm(T.spend)}</b></div>${t.start_date?`<div><small>Paid before departure</small><b>${rm(rp.before)}</b></div><div><small>During and after the trip</small><b>${rm(T.total-rp.before)}</b></div>`:''}<div><small>Leftover cash charged</small><b>${rm(T.leftover)}</b></div><div><small>Settlement differences</small><b>${rm(T.fx)}</b></div><div><small>Rounding difference</small><b>${rm(T.rounding)}</b></div>${days?`<div><small>Average per day away (${days} days)</small><b>${rm(Math.round((T.total-rp.before)/days))}</b></div>`:''}</div>`
+  const catList=g=>{const o={};for(const[k,v]of Object.entries(rp.cat))if((rp.cat_grp[k]||'travel')===g)o[k]=v;return Object.keys(o).length?list(o,null,g):'<p class="mut">Nothing confirmed yet.</p>'};
+  const shop=rp.groups.shopping||0,travelSpend=T.spend-shop,travel=travelSpend+T.fx+T.leftover+T.rounding;
+  const line=(l,v,b)=>`<div class="cl"><span>${b?'<b>'+l+'</b>':l}</span><span>${b?'<b>'+rm(v)+'</b>':rm(v)}</span></div>`;
+  const card=(h,b)=>`<div class="card"><h2>${h}</h2>${b}</div>`;
+  $('#sum').innerHTML=`<div class="card"><h2>Trip cost</h2><div class="stats"><div><small>${closed?'Full trip cost':'Full trip cost if closed today'}</small><b>${rm(T.total)}</b></div><div><small>Travel cost</small><b>${rm(travel)}</b></div><div><small>Shopping</small><b>${rm(shop)}</b></div>${days?`<div><small>Travel cost per day (${days} days)</small><b>${rm(Math.floor(travel/days))}</b></div>`:''}${t.start_date&&rp.before?`<div><small>Paid before departure</small><b>${rm(rp.before)}</b></div>`:''}</div></div>`
+   +card('How the full trip cost adds up',line('Travel spending',travelSpend)+line('Settlement differences',T.fx)+line('Leftover cash charged',T.leftover)+line('Rounding difference',T.rounding)
+   +line('Travel cost',travel,1)+line('Shopping',shop)+line('Full trip cost',T.total,1)
+   +'<p class="note" style="margin:10px 0 0">Travel cost compares trips. Shopping is what you bought to keep.</p>'
    +bud
    +(L.pending.count?`<p class="warn">${L.pending.count} ${L.pending.count===1?'item has':'items have'} RM pending and ${L.pending.count===1?'is':'are'} not in the total yet${pf.length?': my share of '+pf.map(([c,v])=>fm(v,c)).join(', '):''}.</p>`:'')
-   +(left.length?`<p class="mut" style="font-size:14px">Notes still in hand: ${left.map(([c,w])=>fm(w.amt,c)).join(', ')}. Their cost is charged to this trip, so they can come into your next trip at RM 0.</p>`:'')
-   +'<h3>By category</h3>'+list(rp.cat)+'<h3>By place</h3>'+list(rp.place)+'<h3>By day</h3>'+list(rp.day,(a,b)=>a[0]<b[0]?-1:1)
-   +'<h3>My share in each currency</h3>'+(Object.entries(rp.cur).map(([c,v])=>`<div class="cl"><span>${esc(lab(c))}</span><span>${fm(v,c)}</span></div>`).join('')||'<p class="mut">None.</p>');
-  $('#closebox').innerHTML=closed?`<h2>Trip closed</h2>${mainBlock()}<div class="row" style="margin-top:14px"><button class="chip" onclick="reopenTrip()">Reopen trip</button></div>`:`<h2>Close the trip</h2><p class="mut" style="font-size:14px">Closing locks every entry. It needs every RM figure keyed in. The leftover cash and rounding lines become final.</p><button class="chip" ${L.pending.count?'disabled':''} onclick="closeTrip()">Close trip</button>`;
+   +(left.length?`<p class="note">Notes still in hand: ${left.map(([c,w])=>fm(w.amt,c)).join(', ')}. Their cost is charged to this trip, so they can come into your next trip at RM 0.</p>`:''))
+   +card(dotOf('travel')+'Travel cost by category',catList('travel'))+card(dotOf('shopping')+'Shopping by category',catList('shopping'))
+   +card('By place',list(rp.place))+card('By day',list(Object.fromEntries(Object.entries(rp.day).map(([d,v])=>[shortDate(d),v])),(a,b)=>0))
+   +card('My share in each currency',Object.entries(rp.cur).map(([c,v])=>`<div class="cl"><span>${esc(lab(c))}</span><span>${fm(v,c)}</span></div>`).join('')||'<p class="mut">None.</p>');
+  $('#closebox').innerHTML=closed?card('Trip closed',mainBlock()+'<div class="row" style="margin-top:12px"><button class="ghost" onclick="reopenTrip()">Reopen trip</button></div>'):card('Close the trip',`<p class="note">Locks every entry. Every RM figure must be keyed in first.</p><button class="ghost" ${L.pending.count?'disabled':''} onclick="closeTrip()">Close trip</button>`);
 }
 async function inMain(kind,id,value){if(await post('/api/set_in_main',{kind,id,value}))load()}
-async function closeTrip(){if(!(confirm('Close this trip? Every entry will be locked until you reopen it.')&&await post('/api/close_trip',{})))return;await load();if(confirm('The trip is closed. Back up the final copy now? After that you can delete the older daily backups of this trip from Files, because the final file holds everything.'))backupNow()}
-async function reopenTrip(){const r=prompt('Reason for reopening the trip (required)');if(!r||!r.trim())return;if(await post('/api/reopen_trip',{reason:r}))load()}
-
+async function closeTrip(){if(!(await uiConfirm('Close this trip? Every entry will be locked until you reopen it.','Close trip')&&await post('/api/close_trip',{})))return;await load();
+  if(await uiConfirm('The trip is closed. Back up the final copy now? That file holds everything, so older backups of this trip can go.','Back up'))backupNow()}
+async function reopenTrip(){const r=await uiPrompt('Reason for reopening the trip (required)',{required:true});if(!r)return;if(await post('/api/reopen_trip',{reason:r}))load()}
 /* ---------- Settings ---------- */
 function setUI(){
   const t=S.trip;
-  if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#tab-set')&&curTab==='set'){}
   $('#t_kind').innerHTML=S.kinds.map(k=>`<option${k===t.kind?' selected':''}>${esc(k)}</option>`).join('');
   $('#t_name').value=t.name;$('#t_start').value=t.start_date||'';$('#t_end').value=t.end_date||'';$('#t_budget').value=t.budget_sen!=null?(t.budget_sen/100).toFixed(2):'';
   $('#t_settle').innerHTML='<option value="">Not chosen</option>'+foreign().map(c=>`<option${c===t.settle_currency?' selected':''}>${esc(c)}</option>`).join('');
   $('#curlist').innerHTML=Object.entries(S.dec).map(([c,d])=>`<span class="tag">${esc(lab(c))} <small class="mut">${d} decimals</small>${c==='MYR'?'':` <button class="x" onclick="curDel('${c}')">remove</button>`}</span>`).join('');
   $('#c_known').innerHTML=Object.keys(S.known).filter(c=>!(c in S.dec)).map(c=>`<option>${c}</option>`).join('');
-  const tg=(k,o,del=true)=>`<span class="tag">${esc(o.name)}${o.type?' <small class="mut">'+esc(o.type)+'</small>':''}${o.is_me?' <small class="mut">you</small>':''} <button class="x" onclick="mg('${k}','rename',${o.id})">rename</button>${del?`<button class="x" onclick="mg('${k}','delete',${o.id})">delete</button>`:''}</span>`;
-  $('#catlist').innerHTML='<div>'+S.categories.map(c=>tg('category',c)).join('')+`</div><button class="chip sm" style="margin-top:8px" onclick="mg('category','add')">Add category</button>`;
+  const tg=(k,o,del=true,more='')=>`<span class="tag"><button class="tagn" onclick="this.parentNode.classList.toggle('open')" aria-label="Change ${esc(o.name)}">${k==='category'?dotOf(o.grp):''}${esc(o.name)}${o.type?' <small class="mut">'+esc(o.type)+'</small>':''}${o.is_me?' <small class="mut">you</small>':''}</button><span class="acts"> <button class="x" onclick="mg('${k}','rename',${o.id})">rename</button>${del?`<button class="x" onclick="mg('${k}','delete',${o.id})">delete</button>`:''}${more}</span></span>`;
+  const cg=g=>{const L=S.categories.filter(c=>c.grp===g),o=g==='travel'?'shopping':'travel';
+    return L.map((c,i)=>`<div class="srow"><span class="mvs"><button class="mv" aria-label="Move ${esc(c.name)} up" ${i?'':'disabled'} onclick="mgMove(${c.id},'up')">&#9650;</button><button class="mv" aria-label="Move ${esc(c.name)} down" ${i<L.length-1?'':'disabled'} onclick="mgMove(${c.id},'down')">&#9660;</button></span>`
+      +`<span class="nm">${dotOf(g)}${esc(c.name)}${c.hint?`<br><small>${esc(c.hint)}</small>`:''}</span>`
+      +moreMenu([['Rename',`mg('category','rename',${c.id})`],['Change hint',`mgHint(${c.id})`],['Move to '+GROUPS[o],`mgGroup(${c.id},'${o}')`],['Delete',`mg('category','delete',${c.id})`]])+'</div>').join('')||'<p class="note">None.</p>'};
+  $('#catlist').innerHTML=Object.entries(GROUPS).map(([g,l])=>`<div class="glab" style="margin-top:${g==='travel'?0:14}px">${dotOf(g)}<b>${l}</b>&nbsp;· ${g==='travel'?'what the trip itself cost':'things you buy to keep, such as apparel'}</div>${cg(g)}<button class="chip sm" style="margin-top:8px" onclick="mg('category','add','',{group:'${g}'})">Add ${l.toLowerCase()} category</button>`).join('');
   $('#acctlist').innerHTML='<div>'+S.accounts.map(a=>tg('account',a)).join('')+`</div><button class="chip sm" style="margin-top:8px" onclick="mg('account','add')">Add payment method</button>`;
   $('#travlist').innerHTML='<div>'+S.travellers.map(x=>tg('traveller',x,!x.is_me)).join('')+`</div><button class="chip sm" style="margin-top:8px" onclick="mg('traveller','add')">Add traveller</button>`;
   $('#hist').innerHTML=S.history.map(h=>`<div class="item"><div>${esc(h.detail)}</div><small>${esc(h.at.replace('T',' '))}</small></div>`).join('')||'<p class="mut">No changes yet.</p>';
@@ -470,12 +660,17 @@ async function settingsSave(){
   if(await post('/api/settings',b))load();
 }
 async function curAdd(code,decimals){if(!code)return;if(await post('/api/currency_add',{code,decimals})){$('#c_code').value='';load()}}
-async function curDel(code){if(confirm('Remove '+code+'? This only works if no entry uses it.')&&await post('/api/currency_delete',{code}))load()}
-async function mg(kind,op,id){
-  const w={category:'category',account:'payment method',traveller:'traveller'}[kind],b={kind,op,id};
-  if(kind==='account'&&op==='add'){b.type=prompt('Type ('+S.account_types.join(', ')+')',S.account_types[0]);if(!b.type)return}
-  if(op!=='delete'){b.name=prompt(op==='add'?'Name of the new '+w:'New name');if(!b.name)return}
-  else if(!confirm('Delete this '+w+'? It only works when nothing uses it.'))return;
+async function curDel(code){if(await uiConfirm('Remove '+code+'? This only works if no entry uses it.','Remove')&&await post('/api/currency_delete',{code}))load()}
+async function mgMove(id,dir){if(await post('/api/item',{kind:'category',op:'move',id,dir}))load()}
+async function mgHint(id){const c=S.categories.find(x=>x.id===id);if(!c)return;
+  const h=await uiPrompt(`Hint for ${c.name}, shown when it is picked (up to 80 characters; leave empty to remove)`,{value:c.hint||'',max:80});
+  if(h===null)return;if(await post('/api/item',{kind:'category',op:'hint',id,hint:h}))load()}
+async function mgGroup(id,group){if(await post('/api/item',{kind:'category',op:'group',id,group}))load()}
+async function mg(kind,op,id,extra){
+  const w={category:'category',account:'payment method',traveller:'traveller'}[kind],b=Object.assign({kind,op,id},extra||{});
+  if(kind==='account'&&op==='add'){b.type=await uiPrompt('Type of payment method',{options:S.account_types});if(!b.type)return}
+  if(op!=='delete'){b.name=await uiPrompt(op==='add'?'Name of the new '+w:'New name',{required:true,max:40,value:op==='add'?'':((S[{category:'categories',account:'accounts',traveller:'travellers'}[kind]]||[]).find(x=>x.id===id)||{}).name});if(!b.name)return}
+  else if(!await uiConfirm('Delete this '+w+'? It only works when nothing uses it.','Delete'))return;
   if(await post('/api/item',b))load();
 }
 boot().then(load).catch(e=>{document.body.innerHTML='<main><h2>This browser could not open its storage</h2><p>'+esc(e&&e.message)+'</p><p>In Safari, private browsing blocks storage. Open the page in a normal window.</p></main>'});

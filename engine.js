@@ -64,6 +64,7 @@
     const W = new Map(), Q = new Map(), P = new Map(), K = new Map();
     let residue = 0, netPaid = 0;
     const residueParts = [], neg = new Map(), over = [], pendItems = [];
+    const moves = new Map(); // every change to a traveller's balance, in the settlement currency, so the balance can be shown line by line
     const cashRes = new Map(), expRes = new Map(), setRes = new Map(), kitRes = new Map();
 
     const wal = cur => getOr(W, cur, () => ({ amt: 0, rm: 0, pending: false }));
@@ -111,6 +112,7 @@
         a = Number(fdiv(2n * B(Math.abs(rm)) * B(rs.d) + B(rs.n), 2n * B(rs.n))) * (amt > 0 ? 1 : -1);
       }
       p.amt += a;
+      getOr(moves, tid, () => []).push({ kind: 'expense', id: x.id, amt: a });
       if (rm == null) p.pending = true; else p.rm += rm;
     }
     const kit = kid => getOr(K, kid, () => ({ notes: 0, members: new Map(), stake: { amt: 0, rm: 0, pending: false } }));
@@ -289,6 +291,7 @@
           if (flow == null) p.pending = true; else p.rm += inn ? -flow : flow;
         }
         setRes.set(x.id, { booked, fx, over: false, moved });
+        getOr(moves, tid, () => []).push({ kind: 'settlement', id: x.id, amt: sg * a });
       }
     }
 
@@ -319,7 +322,7 @@
       quoted: Object.fromEntries([...Q].map(([k, v]) => [k, { amt: v[0], rm: v[1] }])),
       expenses: obj(expRes), cash: obj(cashRes), settlements: obj(setRes), kitty_moves: obj(kitRes),
       kitties: Object.fromEntries([...K].map(([kid, k]) => [kid, { notes: k.notes, members: obj(k.members), stake: k.stake }])),
-      pools: obj(P), pend_items: pendItems, neg: obj(neg), over, residue_parts: residueParts,
+      pools: obj(P), pool_moves: obj(moves), pend_items: pendItems, neg: obj(neg), over, residue_parts: residueParts,
       totals: { spend: myConf, fx: fxConf, leftover: leftRm, rounding: residue, total: myConf + fxConf + leftRm + residue, net_paid: netPaid,
         outstanding: sum([...P.values()].filter(p => !p.pending), p => p.rm) + kitOwed },
       pending: { count: nPending, expenses: pendExp, cash: pendCash, settlements: pendSet, foreign: pendForeign },

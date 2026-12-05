@@ -15,6 +15,23 @@
   const TABLES = ['currencies', 'travellers', 'categories', 'accounts', 'cash_in', 'expenses', 'expense_shares', 'settlements',
     'confirmations', 'reversals', 'kitties', 'kitty_members', 'kitty_moves', 'audit_log'];
   const FORMAT = 'trip-tracker', VERSION = 1;
+  /* Travel cost is what the trip itself cost; shopping is what was bought to keep. Both make up the full trip cost. */
+  const GROUPS = { travel: 'Travel cost', shopping: 'Shopping' };
+  const DEFAULT_CATEGORIES = [
+    ['Restaurant and cafe', 'travel', 'Sit-down meals, cafes, food courts and street food'],
+    ['Drinks and snacks', 'travel', 'Drinks, desserts and convenience store snacks'],
+    ['Activities and tickets', 'travel', 'Tickets, tours, attractions, shows and experiences'],
+    ['Trains and buses', 'travel', 'Trains, subways, buses, trams, ferries and transit passes'],
+    ['Taxi and ride hailing', 'travel', 'Taxis, Grab, Uber and airport transfers'],
+    ['Souvenirs and other shopping', 'travel', 'Gifts, local specialties, keepsakes and other purchases'],
+    ['Flights', 'travel', 'Air tickets, seat selection, checked baggage and other airline fees'],
+    ['Accommodations', 'travel', 'Hotels, homestays, deposits and city or tourist tax'],
+    ['Fees (visa, travel insurance etc)', 'travel', 'Visa, travel insurance, SIM and data, bank and ATM fees'],
+    ['Car hire, parking and tolls', 'travel', 'Car rental, fuel or charging, parking and tolls'],
+    ['Apparel', 'shopping', 'Shirts, pants, dresses, outerwear and innerwear'],
+    ['Shoes and accessories', 'shopping', 'Shoes, bags, belts, hats, jewellery and watches'],
+  ];
+  const isStr = v => typeof v === 'string';
 
   /* ---------- Clock. The tests can set a fixed date. ---------- */
   const clock = { today: null };
@@ -83,13 +100,13 @@
   const vRm = (x, label = 'The RM amount', allowZero = false) => parseMinor(x, 2, label, allowZero);
   function vId(x, label) {
     const s = String(x).trim();
-    if (!/^[+-]?\d+$/.test(s) || Number(s) <= 0) fail(`Pick ${label}.`);
+    if (!/^[+-]?\d+$/.test(s) || BigInt(s) <= 0n || BigInt(s) >= 2n ** 63n) fail(`Pick ${label}.`);
     return Number(s);
   }
   const rmf = sen => sen == null ? 'RM ?' : fmt(sen, 'RM', 2);
   /* An id typed or sent by the page, compared the way the database compares a number with text. */
   const idOf = v => typeof v === 'number' ? v : typeof v === 'boolean' ? (v ? 1 : 0) : (typeof v === 'string' && /^\s*[+-]?\d+\s*$/.test(v) ? Number(v) : NaN);
-  const truthy = v => !(v == null || v === false || v === 0 || v === '' || (Array.isArray(v) && !v.length));
+  const truthy = v => !(v == null || v === false || v === 0 || v === '' || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length));
 
   /* ---------- Small lookups ---------- */
   const decs = db => Object.fromEntries(db.currencies.map(c => [c.code, c.decimals]));
@@ -119,14 +136,19 @@
     if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(b); else for (let i = 0; i < b.length; i++) b[i] = Math.floor(Math.random() * 256);
     return [...b].map(x => x.toString(16).padStart(2, '0')).join('');
   }
-  function newTrip(d) {
+  /* Name, type, dates and budget of a trip, checked the same way when it is created and when it is changed. */
+  function tripFields(d) {
     const name = vText(d.name, 'The trip name', 40, true);
-    const kind = TRIP_KINDS.includes(d.kind) ? d.kind : null;
-    if (!kind) fail('Choose the trip type.');
+    const kind = d.kind;
+    if (!isStr(kind) || !TRIP_KINDS.includes(kind)) fail('Choose the trip type.');
     const start = truthy(d.start_date) ? vDate(d.start_date, 'The start date') : null;
     const end = truthy(d.end_date) ? vDate(d.end_date, 'The end date') : null;
     if (start && end && end < start) fail('The end date cannot be before the start date.');
     const budget = String(truthy(d.budget) ? d.budget : '').trim() ? vRm(d.budget, 'The budget', true) : null;
+    return [name, kind, start, end, budget];
+  }
+  function newTrip(d) {
+    const [name, kind, start, end, budget] = tripFields(d);
     const me = vText(truthy(d.me) ? d.me : 'Me', 'Your name', 40, true);
     const db = { format: FORMAT, version: VERSION, seq: 0,
       trip: { id: 1, name, kind, start_date: start, end_date: end, budget_sen: budget, settle_currency: null, status: 'open', created_at: now(), uid: randomId() } };
@@ -134,19 +156,17 @@
     db.currencies.push({ code: HOME, decimals: 2, added_at: now() });
     db.travellers.push({ id: 1, name: me, is_me: 1 });
     log(db, 'trip', `The trip ${name} was created (${kind}).`);
+    if (d.default_categories === true) {
+      DEFAULT_CATEGORIES.forEach(([n, grp, hint], i) => db.categories.push({ id: i + 1, name: n, grp, hint, pos: null }));
+      log(db, 'settings', 'Added the ready-made categories: ' + DEFAULT_CATEGORIES.map(x => x[0]).join(', ') + '.');
+    }
     return db;
   }
 
   /* ---------- Settings ---------- */
   function tripSettings(db, d) {
     const t = db.trip, changes = [];
-    const name = vText(d.name, 'The trip name', 40, true);
-    const kind = d.kind;
-    if (!TRIP_KINDS.includes(kind)) fail('Choose the trip type.');
-    const start = truthy(d.start_date) ? vDate(d.start_date, 'The start date') : null;
-    const end = truthy(d.end_date) ? vDate(d.end_date, 'The end date') : null;
-    if (start && end && end < start) fail('The end date cannot be before the start date.');
-    const budget = String(truthy(d.budget) ? d.budget : '').trim() ? vRm(d.budget, 'The budget', true) : null;
+    const [name, kind, start, end, budget] = tripFields(d);
     const settle = String(truthy(d.settle_currency) ? d.settle_currency : '').toUpperCase() || null;
     if (settle) getCurrency(db, settle, true);
     if (settle !== t.settle_currency && db.settlements.some(s => !isReversed(db, 'settlement', s.id)))
@@ -185,11 +205,27 @@
   }
   const ITEM_TABLES = { category: 'categories', account: 'accounts', traveller: 'travellers' };
   const ITEM_WORDS = { category: 'category', account: 'payment method', traveller: 'traveller' };
+  /* Categories in the order they are shown: their place, or the order they were added in. */
+  const catOrder = rows => [...rows].sort((a, b) => ((a.pos ?? a.id) - (b.pos ?? b.id)) || (a.id - b.id));
+  /* Swaps a category with its neighbour in the same group, then numbers every category in order. */
+  function moveCategory(db, me, direction) {
+    if (direction !== 'up' && direction !== 'down') fail('Choose up or down.');
+    const rows = catOrder(db.categories), sib = rows.filter(r => r.grp === me.grp);
+    const j = sib.findIndex(r => r.id === me.id) + (direction === 'up' ? -1 : 1);
+    if (j < 0 || j >= sib.length) return;
+    const a = rows.findIndex(r => r.id === me.id), b = rows.indexOf(sib[j]);
+    [rows[a], rows[b]] = [rows[b], rows[a]];
+    rows.forEach((r, n) => { r.pos = n + 1; });
+    log(db, 'settings', `Moved category ${me.name} ${direction}, ${direction === 'up' ? 'before' : 'after'} ${sib[j].name}.`);
+  }
   function manage(db, d) {
     const k = d.kind, op = d.op;
-    if (!(k in ITEM_TABLES) || !['add', 'rename', 'delete'].includes(op)) fail('Unknown operation.');
+    if (!isStr(k) || !(k in ITEM_TABLES) || !['add', 'rename', 'delete', 'group', 'hint', 'move'].includes(op)
+      || (['group', 'hint', 'move'].includes(op) && k !== 'category')) fail('Unknown operation.');
     const t = ITEM_TABLES[k], w = ITEM_WORDS[k], rows = db[t];
-    const name = vText(d.name, 'The name', 40, op !== 'delete');
+    const grp = truthy(d.group) ? d.group : 'travel';
+    if (k === 'category' && (op === 'add' || op === 'group') && (!isStr(grp) || !(grp in GROUPS))) fail('Choose Travel cost or Shopping.');
+    const name = vText(d.name, 'The name', 40, op === 'add' || op === 'rename');
     let old = null;
     if (op !== 'add') {
       const i = vId(d.id, 'an item');
@@ -202,8 +238,15 @@
         if (!ACCOUNT_TYPES.includes(d.type)) fail('The type must be one of: ' + ACCOUNT_TYPES.join(', ') + '.');
         rows.push({ id: nextId(rows), type: d.type, name });
       } else if (k === 'traveller') rows.push({ id: nextId(rows), name, is_me: 0 });
-      else rows.push({ id: nextId(rows), name });
-      log(db, 'settings', `Added ${w} ${name}.`);
+      else rows.push({ id: nextId(rows), name, grp, hint: '', pos: rows.reduce((m, r) => Math.max(m, r.pos ?? r.id), 0) + 1 });
+      log(db, 'settings', `Added ${w} ${name}` + (k === 'category' ? ` under ${GROUPS[grp]}.` : '.'));
+    } else if (op === 'move') {
+      moveCategory(db, old, d.dir);
+    } else if (op === 'hint') {
+      const hint = vText(d.hint, 'The hint', 80);
+      if (hint !== old.hint) { old.hint = hint; log(db, 'settings', `Hint for category ${old.name}: ` + (hint ? hint : 'removed') + '.'); }
+    } else if (op === 'group') {
+      if (old.grp !== grp) { log(db, 'settings', `Moved category ${old.name} from ${GROUPS[old.grp] || old.grp} to ${GROUPS[grp]}.`); old.grp = grp; }
     } else if (op === 'rename') {
       log(db, 'settings', `Renamed ${w} ${old.name} to ${name}.`);
       old.name = name;
@@ -272,7 +315,7 @@
   const REV_WORDS = { expense: 'Expense', cash_in: 'Cash entry', settlement: 'Settlement', kitty_move: 'Kitty entry' };
   function reverse(db, d) {
     const k = d.kind;
-    if (!(k in REV_TABLES)) fail('Unknown entry type.');
+    if (!isStr(k) || !(k in REV_TABLES)) fail('Unknown entry type.');
     const reason = vReason(d.reason);
     const i = vId(d.id, 'an entry');
     if (!db[REV_TABLES[k]].some(r => r.id === i) || isReversed(db, k, i)) fail('That entry cannot be reversed.');
@@ -355,7 +398,9 @@
     if (nameTaken(db.kitties, name)) fail('That kitty name already exists. Capital and small letters count as the same.');
     const [cur] = getCurrency(db, d.currency, true);
     const me = meId(db), known = new Set(db.travellers.map(t => t.id)), ids = new Set([me]);
-    for (const m0 of (truthy(d.members) ? d.members : [])) {
+    const members = truthy(d.members) ? d.members : [];
+    if (!Array.isArray(members)) fail('Pick the members from the list.'); // a text such as "23" would otherwise be read as travellers 2 and 3
+    for (const m0 of members) {
       const m = vId(m0, 'a member');
       if (!known.has(m)) fail('Each member must be in the travellers list.');
       ids.add(m);
@@ -373,22 +418,53 @@
     db.kitty_members.push({ kitty_id: k.id, traveller_id: t.id });
     log(db, 'kitty', `${t.name} joined the ${k.name} kitty.`);
   }
-  /* A member puts notes into the kitty, or takes notes back. Your own top-up leaves your cash wallet at its average cost. */
-  function kittyMove(db, d) {
+  /* The kitty and the kind of move, shared by a single move and a mass update. */
+  function kittyHead(db, d) {
     const k = byId(db.kitties, d.kitty_id);
     if (!k) fail('Pick the kitty.');
     const kind = d.kind;
     if (!['topup', 'return'].includes(kind)) fail('Choose a top-up or a return.');
-    const tid = idOf(d.traveller_id);
+    return [k, kind];
+  }
+  function kittyMemberOf(db, k, tid0) {
+    const tid = idOf(tid0);
     const t = db.kitty_members.some(m => m.kitty_id === k.id && m.traveller_id === tid) ? db.travellers.find(x => x.id === tid) : null;
     if (!t) fail(`Pick a member of the ${k.name} kitty.`);
-    const date = checkDate(d.date);
-    const dec = decs(db)[k.currency];
-    const amt = vMinor(d.amount, dec, `The ${k.currency} amount`);
-    const note = vText(d.note, 'The note', 200);
-    const i = nextId(db.kitty_moves);
+    return t;
+  }
+  function kittyInsert(db, k, t, kind, amt, date, note) {
+    const dec = decs(db)[k.currency], i = nextId(db.kitty_moves);
     db.kitty_moves.push({ id: i, seq: nextSeq(db), date, kitty_id: k.id, traveller_id: t.id, kind, amount: amt, note, created_at: now() });
     log(db, 'kitty', `Kitty entry #${i}: ${t.name} ${kind === 'topup' ? 'put' : 'took back'} ${fmt(amt, k.currency, dec)} ${kind === 'topup' ? 'into' : 'from'} the ${k.name} kitty.`);
+  }
+  /* A member puts notes into the kitty, or takes notes back. Your own top-up leaves your cash wallet at its average cost. */
+  function kittyMove(db, d) {
+    const [k, kind] = kittyHead(db, d);
+    const t = kittyMemberOf(db, k, d.traveller_id);
+    const date = checkDate(d.date);
+    const amt = vMinor(d.amount, decs(db)[k.currency], `The ${k.currency} amount`);
+    kittyInsert(db, k, t, kind, amt, date, vText(d.note, 'The note', 200));
+  }
+  /* A mass update: several members put in, or take back, on the same date in one go. Each member gets their own kitty entry,
+     so any one of them can be reversed later. All are saved together or none. */
+  function kittyMoves(db, d) {
+    const [k, kind] = kittyHead(db, d);
+    const date = checkDate(d.date), note = vText(d.note, 'The note', 200);
+    const items = d.items;
+    if (!Array.isArray(items) || !items.length) fail('Enter an amount for at least one member.');
+    if (items.length > 50) fail('A mass update can have at most 50 members.');
+    const dec = decs(db)[k.currency], seen = new Set(), rows = [];
+    for (const x of items) {
+      if (!x || typeof x !== 'object' || Array.isArray(x)) fail('Pick the members from the list.');
+      const t = kittyMemberOf(db, k, x.traveller_id);
+      if (seen.has(t.id)) fail(`${t.name} is listed twice.`);
+      seen.add(t.id);
+      rows.push([t, vMinor(x.amount, dec, `The ${k.currency} amount for ${t.name}`)]);
+    }
+    for (const [t, amt] of rows) kittyInsert(db, k, t, kind, amt, date, note);
+    const total = rows.reduce((a, [, v]) => a + v, 0);
+    log(db, 'kitty', `Mass update of the ${k.name} kitty: ${rows.length} ${rows.length === 1 ? 'member' : 'members'} `
+      + `${kind === 'topup' ? 'put in' : 'took back'} ${fmt(total, k.currency, dec)} in total.`);
   }
   function settleAdd(db, d) {
     const S = db.trip.settle_currency;
@@ -426,7 +502,9 @@
     const T = L.totals;
     db.trip.status = 'closed';
     const left = Object.entries(L.wallets).filter(([, v]) => v.amt > 0).map(([k, v]) => `${k} ${v.amt}`).join(', ') || 'none';
-    log(db, 'trip', `The trip was closed. Spending ${rmf(T.spend)}, settlement differences ${rmf(T.fx)}, leftover cash charged ${rmf(T.leftover)} `
+    const shop = db.expenses.filter(e => { const v = L.expenses[e.id]; const g = db.categories.find(c => c.id === e.category_id);
+      return v && v.my_rm && g && g.grp === 'shopping'; }).reduce((a, e) => a + L.expenses[e.id].my_rm, 0);
+    log(db, 'trip', `The trip was closed. Full trip cost ${rmf(T.total)}: travel cost ${rmf(T.total - shop)}, shopping ${rmf(shop)}. Spending ${rmf(T.spend)}, settlement differences ${rmf(T.fx)}, leftover cash charged ${rmf(T.leftover)} `
       + `(notes left in minor units: ${left}), rounding difference ${rmf(T.rounding)}, trip total ${rmf(T.total)}.`);
   }
   function reopenTrip(db, d) {
@@ -438,7 +516,7 @@
 
   const ACTIONS = { settings: tripSettings, currency_add: currencyAdd, currency_delete: currencyDelete, item: manage, expense: addExpense,
     expense_correct: correctExpense, reverse, cash: cashAdd, swap: swapAdd, confirm, settle: settleAdd, close_trip: closeTrip,
-    kitty_add: kittyAdd, kitty_member: kittyMember, kitty_move: kittyMove, reopen_trip: reopenTrip, set_in_main: setInMain };
+    kitty_add: kittyAdd, kitty_member: kittyMember, kitty_move: kittyMove, kitty_moves: kittyMoves, reopen_trip: reopenTrip, set_in_main: setInMain };
 
   /* Run one action on a copy of the trip. Returns the new trip, or throws InputError with the reason it was refused.
      A change is refused when the trip is closed (except reopening), when its input is wrong, or when it would leave
@@ -447,7 +525,7 @@
     const fn = ACTIONS[action];
     if (!fn) fail('Unknown operation.');
     if (db.trip.status !== 'open' && action !== 'reopen_trip') fail('This trip is closed. Reopen it under Summary to make changes.');
-    const copy = JSON.parse(JSON.stringify(db));
+    const copy = upgrade(JSON.parse(JSON.stringify(db)));
     const before = ledger(copy);
     fn(copy, d && typeof d === 'object' ? d : {});
     const msg = guard(before, ledger(copy), decs(copy));
@@ -455,10 +533,22 @@
     return copy;
   }
 
+  /* A trip saved by an older version of this page: every category counts as a travel cost, with no hint, in the order it was added. */
+  function upgrade(db) {
+    for (const c of db.categories) {
+      if (!isStr(c.grp) || !(c.grp in GROUPS)) c.grp = 'travel';
+      if (!isStr(c.hint)) c.hint = '';
+      if (c.pos === undefined) c.pos = null;
+    }
+    return db;
+  }
+
   /* ---------- Reading ---------- */
   function state(db) {
+    upgrade(db);
     const L = ledger(db), t = { ...db.trip }, dd = decs(db);
-    const cats = new Map(db.categories.map(r => [r.id, r.name]));
+    const catRows = catOrder(db.categories).map(r => ({ id: r.id, name: r.name, grp: r.grp, hint: r.hint }));
+    const cats = new Map(catRows.map(r => [r.id, r.name])), catGrp = new Map(catRows.map(r => [r.id, r.grp]));
     const accts = new Map(db.accounts.map(r => [r.id, { ...r }]));
     const travList = [...db.travellers].sort((a, b) => (b.is_me - a.is_me) || (a.id - b.id)).map(r => ({ ...r }));
     const trav = new Map(travList.map(r => [r.id, r]));
@@ -470,7 +560,7 @@
     const newest = (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.seq - a.seq);
     const kitNames = new Map(db.kitties.map(k => [k.id, k.name]));
     const g = (m, k) => m.has(k) ? m.get(k) : null;
-    const exps = [...db.expenses].sort(newest).map(r => ({ ...r, cat: cats.has(r.category_id) ? cats.get(r.category_id) : '?',
+    const exps = [...db.expenses].sort(newest).map(r => ({ ...r, cat: cats.has(r.category_id) ? cats.get(r.category_id) : '?', grp: catGrp.has(r.category_id) ? catGrp.get(r.category_id) : 'travel',
       acct: (accts.get(r.account_id) || {}).name ?? null, payer: (trav.get(r.payer_id) || {}).name ?? null, shares: shares.get(r.id) || [],
       reversed: g(rev, 'expense:' + r.id), res: L.expenses[r.id] ?? null, confirmed: (conf.get('expense:' + r.id) || {}).rm_sen ?? null, kitty: g(kitNames, r.kitty_id) }));
     const cash = [...db.cash_in].sort(newest).map(r => ({ ...r, acct: (accts.get(r.account_id) || {}).name ?? null, reversed: g(rev, 'cash_in:' + r.id),
@@ -488,18 +578,26 @@
       sug[k] = [...best].sort((a, b) => b[1] - a[1]).slice(0, 200).map(x => x[0]);
     }
     const hist = [...db.audit_log].sort((a, b) => b.id - a.id).slice(0, 80).map(r => ({ at: r.at, action: r.action, detail: r.detail }));
-    const rep = { cat: {}, day: {}, place: {}, cur: {}, before: 0 };
+    const rep = { cat: {}, day: {}, place: {}, cur: {}, groups: Object.fromEntries(Object.keys(GROUPS).map(g => [g, 0])), cat_grp: {}, before: 0 };
     for (const x of exps) {
       const v = x.res;
       if (x.reversed || !v) continue;
       rep.cur[x.currency] = (rep.cur[x.currency] || 0) + v.mine;
       if (v.my_rm == null) continue;
       if (t.start_date && x.date < t.start_date) rep.before += v.my_rm;
+      rep.groups[x.grp] = (rep.groups[x.grp] || 0) + v.my_rm;
+      rep.cat_grp[x.cat] = x.grp;
       for (const [k, key] of [['cat', x.cat], ['day', x.date], ['place', [x.country, x.city].filter(Boolean).join(' / ') || 'No place']]) rep[k][key] = (rep[k][key] || 0) + v.my_rm;
     }
     return { trip: t, home: HOME, dec: dd, known: KNOWN, kinds: TRIP_KINDS, account_types: ACCOUNT_TYPES, today: todayStr(), max_date: maxDate(),
-      categories: [...cats].sort((a, b) => a[0] - b[0]).map(([id, name]) => ({ id, name })), accounts: [...accts.values()].sort((a, b) => a.id - b.id),
+      categories: catRows, groups: GROUPS, accounts: [...accts.values()].sort((a, b) => a.id - b.id),
       travellers: travList, L, expenses: exps, cash, settlements: sets, kitties, kitty_moves: kmoves, sug, history: hist, report: rep };
+  }
+  /* The full trip cost in two parts. Travel cost is the travel spending plus the cost of exchanging money: settlement differences,
+     leftover cash and rounding. Shopping is what was bought to keep. The two parts always add up to the full trip cost. */
+  function splitTotal(T, groups) {
+    const shop = groups.shopping || 0, spendTravel = T.spend - shop;
+    return { travel_spend: spendTravel, travel: spendTravel + T.fx + T.leftover + T.rounding, shopping: shop };
   }
   function rates(db, upto) {
     upto = vDate(upto, 'The date');
@@ -537,12 +635,12 @@
     const t = s.trip;
     w([safe(t.name), t.kind, t.start_date || '', t.end_date || '', t.status === 'closed' ? 'closed' : 'open']);
     w([]); w(['Expenses']);
-    w(['Ref', 'Date', 'Category', 'Vendor', 'Country', 'City', 'Currency', 'Bill amount', 'Paid with', 'My share', 'Bill RM', 'My RM', 'RM per minor unit', 'Status', 'Note']);
+    w(['Ref', 'Date', 'Category', 'Group', 'Vendor', 'Country', 'City', 'Currency', 'Bill amount', 'Paid with', 'My share', 'Bill RM', 'My RM', 'RM per minor unit', 'Status', 'Note']);
     for (const x of [...s.expenses].reverse()) {
       const v = x.res || {};
       const paid = x.pay === 'cash' ? 'Cash' : x.pay === 'account' ? (x.acct || '') : x.pay === 'kitty' ? `${x.kitty} kitty` : 'Paid by ' + (x.payer || '');
       const status = x.reversed ? 'Reversed' : v.pending ? 'Pending' : 'Confirmed';
-      w([`E#${x.id}`, x.date, safe(x.cat), safe(x.vendor), safe(x.country), safe(x.city), x.currency, num(x.amount, x.currency), safe(paid), num(v.mine, x.currency),
+      w([`E#${x.id}`, x.date, safe(x.cat), GROUPS[x.grp] || '', safe(x.vendor), safe(x.country), safe(x.city), x.currency, num(x.amount, x.currency), safe(paid), num(v.mine, x.currency),
         num(v.bill_rm, 'MYR'), num(v.my_rm, 'MYR'), rateStr(v.bill_rm, x.amount), status, safe(x.reversed || x.note)]);
     }
     w([]); w(['Cash']);
@@ -567,9 +665,10 @@
         x.reversed ? 'Reversed' : v.fx == null ? 'Pending' : 'Confirmed']);
     }
     const T = s.L.totals;
-    w([]); w(['Trip total (RM)']);
-    [['My share of spending', 'spend'], ['Settlement differences', 'fx'], ['Leftover cash charged', 'leftover'], ['Rounding difference', 'rounding'], ['Trip total', 'total']]
-      .forEach(([label, k]) => w([label, num(T[k], 'MYR')]));
+    const G = splitTotal(T, s.report.groups);
+    w([]); w(['Trip cost (RM)']);
+    [['Travel spending', G.travel_spend], ['Settlement differences', T.fx], ['Leftover cash charged', T.leftover], ['Rounding difference', T.rounding],
+      ['Travel cost', G.travel], ['Shopping', G.shopping], ['Full trip cost', T.total]].forEach(([label, v]) => w([label, num(v, 'MYR')]));
     w(['Items with RM pending', s.L.pending.count]);
     w([]); w(['Change history']);
     w(['Date and time', 'Area', 'Change']);
@@ -722,11 +821,11 @@
     let db;
     try { db = JSON.parse(f.data); } catch (e) { fail('This backup is damaged or incomplete, so it was not loaded.'); }
     if (!db || !db.trip || TABLES.some(t => !Array.isArray(db[t])) || !db.travellers.some(t => t.is_me)) fail('This backup is missing parts of the trip, so it was not loaded.');
-    try { ledger(db); } catch (e) { fail('This backup could not be read, so it was not loaded.'); }
+    try { upgrade(db); ledger(db); } catch (e) { fail('This backup could not be read, so it was not loaded.'); }
     return { db, summary: { name: db.trip.name, start_date: db.trip.start_date, end_date: db.trip.end_date, status: db.trip.status, saved_at: f.saved_at, entries: f.entries } };
   }
 
-  const api = { KNOWN, TRIP_KINDS, ACCOUNT_TYPES, clock, todayStr, now, slug, newTrip, write, state, rates, history, exportCsv, exportMain, makeBackup, readBackup,
+  const api = { KNOWN, TRIP_KINDS, GROUPS, DEFAULT_CATEGORIES, splitTotal, ACCOUNT_TYPES, clock, todayStr, now, slug, newTrip, write, state, rates, history, exportCsv, exportMain, makeBackup, readBackup,
     cleanText, vText, crc32, TABLES, InputError, ACTIONS: Object.keys(ACTIONS) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TripApp = api;
