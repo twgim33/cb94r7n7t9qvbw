@@ -1,7 +1,7 @@
 /* ---------- On this device: storage, trips, backups ----------
    Each trip is kept in this browser's own storage (IndexedDB) on this device only. Nothing is sent anywhere:
    the page's security policy blocks every connection except loading its own files. */
-const A = TripApp, VERSION_TEXT = '2.0'; // set by build.py
+const A = TripApp, VERSION_TEXT = '2.2'; // set by build.py
 let IDB = null, TRIPS = [], CUR = null, DBT = null, META = {};
 function idb() {
   return IDB || (IDB = new Promise((res, rej) => {
@@ -37,6 +37,7 @@ async function boot() {
   DBT = CUR ? await kvGet('trip:' + CUR) : null;
   META = CUR ? ((await kvGet('meta:' + CUR)) || {}) : {};
   if (!DBT) { CUR = null; META = {}; }
+  await loadPhotos();
 }
 async function saveTrip(nd) {
   DBT = nd;
@@ -50,6 +51,7 @@ async function openId(id) {
   if (!db) throw new A.InputError('That trip is no longer on this device.');
   CUR = id; DBT = db; META = (await kvGet('meta:' + id)) || {};
   await kvSet([['current', id]]);
+  await loadPhotos();
 }
 function uniqueId(name) {
   const base = A.slug(name); let id = base, k = 1;
@@ -60,12 +62,12 @@ const LOCAL = {
   trip_new: async d => {
     const db = A.newTrip(d), id = uniqueId(db.trip.name);
     TRIPS.push(indexEntry(id, db));
-    CUR = id; DBT = db; META = { last_change_at: A.now() };
+    CUR = id; DBT = db; META = { last_change_at: A.now() }; PIDX = {}; PENDING = [];
     await kvSet([['trip:' + id, db], ['meta:' + id, META], ['trips', TRIPS], ['current', id]]);
     keepStorage();
   },
   trip_open: async d => openId(String(d.file || '')),
-  trip_leave: async () => { CUR = null; DBT = null; META = {}; await kvSet([['current', undefined]]); },
+  trip_leave: async () => { CUR = null; DBT = null; META = {}; PIDX = {}; PENDING = []; await kvSet([['current', undefined]]); },
 };
 /* The page asks for its data the same way it asked the Python server, so the screens did not need to change. */
 async function get(u) {
@@ -83,6 +85,7 @@ async function post(u, b) {
     else {
       if (!CUR) throw new A.InputError('Open a trip first.');
       await saveTrip(A.write(DBT, action, b || {}));
+      await followPhotos();
       toast('Saved.');
     }
     return true;
@@ -145,6 +148,7 @@ function pickBackup() {
     const meta = { last_change_at: t0, backed_change_at: t0, last_backup_at: saved, last_backup_date: saved.slice(0, 10), backed_log_len: r.db.audit_log.length, loaded_from: f.name }; // it came from a backup, so nothing is unsaved yet
     await kvSet([['trip:' + id, r.db], ['meta:' + id, meta], ['trips', TRIPS], ['current', id]]);
     CUR = id; DBT = r.db; META = meta;
+    await loadPhotos(); await followPhotos();
     keepStorage();
     await load(); toast('Loaded ' + s.name + '.');
   };
@@ -157,7 +161,9 @@ async function removeTrip(id) {
   if (typed == null) return;
   if (typed.trim() !== t.name) { uiAlert('The name did not match, so nothing was removed.'); return; }
   TRIPS = TRIPS.filter(x => x.id !== id);
-  await kvSet([['trip:' + id, undefined], ['meta:' + id, undefined], ['trips', TRIPS]]);
+  const pix = (await kvGet('photos:' + id)) || {};
+  await kvSet([['trip:' + id, undefined], ['meta:' + id, undefined], ['trips', TRIPS], ['photos:' + id, undefined],
+    ...Object.values(pix).flat().map(k => [k, undefined])]);
   load();
 }
 /* Once a day: when there are changes not in a backup and no backup was made today, a reminder shows above the tabs. */
@@ -199,3 +205,133 @@ async function mainNow() {
 async function laterToday() { META.dismissed = A.todayStr(); await kvSet([['meta:' + CUR, META]]); load(); }
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname)))
   navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/* ---------- Receipt photos ----------
+   Kept in this browser with the trip, but not in backup files, so backups stay small. They reach the Mac inside the claim zip.
+   Each photo is made smaller (at most 1600 pixels on the long side) and saved again as JPEG, which also drops the hidden
+   location and camera details a phone photo carries. */
+let PIDX = {}, PENDING = [];  // photos of the open trip by expense id; photos taken in the Add form before saving
+async function loadPhotos() { PIDX = CUR ? ((await kvGet('photos:' + CUR)) || {}) : {}; PENDING = []; }
+const isRev = id => DBT.reversals.some(r => r.kind === 'expense' && r.row_id === id);
+/* A corrected expense gets a new number. Its photos move to the newest version, also after loading a backup from the Mac. */
+async function followPhotos() {
+  if (!CUR || !DBT) return;
+  let moved = false;
+  for (const k of Object.keys(PIDX)) {
+    let id = +k;
+    while (isRev(id)) { const n = DBT.expenses.find(e => e.replaces_id === id); if (!n) break; id = n.id; }
+    if (id !== +k) { PIDX[id] = (PIDX[id] || []).concat(PIDX[k]); delete PIDX[k]; moved = true; }
+  }
+  if (moved) await kvSet([['photos:' + CUR, PIDX]]);
+}
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.82));
+    if (!blob) throw new Error('no picture');
+    return { buf: await blob.arrayBuffer(), w, h };
+  } finally { URL.revokeObjectURL(url); }
+}
+function pickPictures(then) {
+  let i = document.getElementById('phin');
+  if (!i) { i = document.createElement('input'); Object.assign(i, { type: 'file', id: 'phin', accept: 'image/*', multiple: true, hidden: true }); document.body.appendChild(i); }
+  i.value = '';
+  i.onchange = async () => {
+    const out = [];
+    for (const f of [...(i.files || [])].slice(0, 10)) {
+      try { out.push(await shrink(f)); } catch (e) { uiAlert(`${f.name || 'A picture'} could not be read, so it was left out.`); }
+    }
+    if (out.length) then(out);
+  };
+  i.click();
+}
+async function storePhotos(eid, list) {
+  const pairs = list.map(p => ['photo:' + CUR + ':' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), { type: 'image/jpeg', buf: p.buf, w: p.w, h: p.h, at: A.now() }]);
+  PIDX[eid] = (PIDX[eid] || []).concat(pairs.map(x => x[0]));
+  await kvSet([...pairs, ['photos:' + CUR, PIDX]]);
+  keepStorage();
+}
+const photoURL = async key => { const p = await kvGet(key); return p ? URL.createObjectURL(new Blob([p.buf], { type: p.type })) : ''; };
+let viewURLs = [];
+function closeViewer() { const v = document.getElementById('pv'); if (v) v.remove(); viewURLs.forEach(u => URL.revokeObjectURL(u)); viewURLs = []; }
+async function openViewer(eid) {
+  closeViewer();
+  const e = DBT.expenses.find(x => x.id === eid), keys = PIDX[eid] || [];
+  const v = document.createElement('div'); v.id = 'pv';
+  v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true');
+  v.style.cssText = 'position:fixed;inset:0;z-index:40;background:var(--bg);overflow:auto;padding:max(12px,env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom))';
+  const urls = await Promise.all(keys.map(photoURL)); viewURLs = urls.filter(Boolean);
+  v.innerHTML = `<div class="head" style="position:sticky;top:0;background:var(--bg);padding:6px 0"><h2 style="margin:0">Receipts for #${eid} ${esc(e ? (e.vendor || '') : '')}</h2>
+    <div class="acts"><button class="go" onclick="PHOTOS.addTo(${eid})">Add photo</button><button class="ghost" onclick="closeViewer()">Close</button></div></div>
+    ${urls.map((u, n) => `<figure style="margin:0 0 14px"><img src="${u}" alt="Receipt ${n + 1}" style="width:100%;max-width:800px;display:block;border:1px solid var(--line);border-radius:8px"><figcaption class="row" style="margin-top:6px"><span class="note" style="margin:0">Photo ${n + 1} of ${urls.length}</span><button class="x" onclick="PHOTOS.remove(${eid},'${keys[n]}')">delete</button></figcaption></figure>`).join('')
+      || '<p class="note">No receipt photo yet. Add one with the camera or from Photos.</p>'}`;
+  document.body.appendChild(v);
+}
+/* ---------- The claim zip: the claim list and every receipt photo, named by date, vendor and amount ---------- */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crcBytes(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function makeZip(files) { // stored, not compressed: JPEG photos do not get smaller anyway
+  const enc = new TextEncoder(), parts = [], cen = [], d = new Date();
+  const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  let off = 0;
+  for (const f of files) {
+    const nm = enc.encode(f.name), data = f.data, crc = crcBytes(data);
+    const h = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, time, 2], [12, date, 2], [14, crc, 4], [18, data.length, 4], [22, data.length, 4], [26, nm.length, 2], [28, 0, 2]]
+      .forEach(([o, v, n]) => n === 4 ? h.setUint32(o, v, true) : h.setUint16(o, v, true));
+    const c = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, time, 2], [14, date, 2], [16, crc, 4], [20, data.length, 4], [24, data.length, 4], [28, nm.length, 2], [42, off, 4]]
+      .forEach(([o, v, n]) => n === 4 ? c.setUint32(o, v, true) : c.setUint16(o, v, true));
+    parts.push(new Uint8Array(h.buffer), nm, data); cen.push(new Uint8Array(c.buffer), nm);
+    off += 30 + nm.length + data.length;
+  }
+  const size = cen.reduce((a, b) => a + b.length, 0), e = new DataView(new ArrayBuffer(22));
+  [[0, 0x06054b50, 4], [8, files.length, 2], [10, files.length, 2], [12, size, 4], [16, off, 4]].forEach(([o, v, n]) => n === 4 ? e.setUint32(o, v, true) : e.setUint16(o, v, true));
+  return new Blob([...parts, ...cen, new Uint8Array(e.buffer)], { type: 'application/zip' });
+}
+const fileSafe = t => String(t || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+window.PHOTOS = {
+  addRow() {
+    const n = PENDING.length;
+    return `<div class="row" style="margin-top:2px"><button class="chip sm" onclick="PHOTOS.take()">Add receipt photo</button>${n ? `<span class="note" style="margin:0">${n} ${n === 1 ? 'photo' : 'photos'} to save with this expense</span><button class="x" onclick="PHOTOS.clearPending();addUI()">remove</button>` : ''}</div>`;
+  },
+  take() { pickPictures(list => { PENDING = PENDING.concat(list); addUI(); }); },
+  clearPending() { PENDING = []; },
+  async afterSave() { // the expense just saved has the highest number
+    if (!PENDING.length) return;
+    const eid = DBT.expenses.reduce((m, e) => Math.max(m, e.id), 0), list = PENDING; PENDING = [];
+    await storePhotos(eid, list);
+  },
+  count: eid => (PIDX[eid] || []).length,
+  tag(eid, warn) { const n = (PIDX[eid] || []).length; return n ? ` · ${n} ${n === 1 ? 'receipt' : 'receipts'}` : warn ? ' · <span class="warn">no receipt</span>' : ''; },
+  open: eid => openViewer(eid),
+  addTo(eid) { pickPictures(async list => { await storePhotos(eid, list); await openViewer(eid); render(); toast(list.length === 1 ? 'Photo added.' : list.length + ' photos added.'); }); },
+  async remove(eid, key) {
+    if (!await uiConfirm('Delete this receipt photo? It is only on this device, so it cannot be brought back.', 'Delete')) return;
+    PIDX[eid] = (PIDX[eid] || []).filter(k => k !== key); if (!PIDX[eid].length) delete PIDX[eid];
+    await kvSet([[key, undefined], ['photos:' + CUR, PIDX]]);
+    await openViewer(eid); render();
+  },
+  async pack(kind, scope) {
+    try {
+      const st = A.state(DBT);
+      const L = st.expenses.filter(x => !x.reversed && x.claim === kind && (scope === 'all' || !x.claim_paid));
+      const missing = L.filter(x => !(PIDX[x.id] || []).length);
+      if (missing.length && !await uiConfirm(`${missing.length} ${missing.length === 1 ? 'expense has' : 'expenses have'} no receipt photo: ${missing.map(x => '#' + x.id).join(', ')}. Download the claim zip anyway?`, 'Download')) return;
+      const names = {}, files = [];
+      for (const x of L) {
+        const keys = PIDX[x.id] || [];
+        names[x.id] = keys.map((k, n) => `${x.date} ${fileSafe(x.vendor || x.cat)} ${fileSafe(fm(x.amount, x.currency))} E${x.id}${keys.length > 1 ? '-' + (n + 1) : ''}.jpg`);
+        for (let n = 0; n < keys.length; n++) { const p = await kvGet(keys[n]); if (p) files.push({ name: names[x.id][n], data: new Uint8Array(p.buf) }); }
+      }
+      const label = A.CLAIMS[kind];
+      files.unshift({ name: `${label} list.csv`, data: new TextEncoder().encode(A.claimsCsv(DBT, kind, scope, names)) });
+      await deliver(`${CUR}-${kind.replace('_', '-')}-${A.todayStr()}.zip`, makeZip(files), 'application/zip');
+    } catch (e) { uiAlert(e instanceof A.InputError ? e.message : 'The claim zip could not be made. ' + (e && e.message ? e.message : '')); }
+  },
+};

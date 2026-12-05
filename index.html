@@ -123,7 +123,7 @@ table{border-collapse:collapse;width:100%;font-size:13.5px}td,th{padding:4px 6px
 <div class="frozen">
 <div class="strip" id="bal" aria-label="Cash, cards, kitties and totals"></div>
 <div class="tabs" role="tablist">
-<button class="tab on" data-t="add" onclick="tab('add')">Add</button><button class="tab" data-t="list" onclick="tab('list')">Entries</button><button class="tab" data-t="cash" onclick="tab('cash')">Cash</button><button class="tab" data-t="pend" onclick="tab('pend')">Pending</button><button class="tab" data-t="friends" onclick="tab('friends')">Travellers</button><button class="tab" data-t="rates" onclick="tab('rates')">Rates</button><button class="tab" data-t="sum" onclick="tab('sum')">Summary</button><button class="tab" data-t="set" onclick="tab('set')">Settings</button>
+<button class="tab on" data-t="add" onclick="tab('add')">Add</button><button class="tab" data-t="list" onclick="tab('list')">Entries</button><button class="tab" data-t="cash" onclick="tab('cash')">Cash</button><button class="tab" data-t="pend" onclick="tab('pend')">Pending</button><button class="tab" data-t="claims" onclick="tab('claims')">Claims</button><button class="tab" data-t="friends" onclick="tab('friends')">Travellers</button><button class="tab" data-t="rates" onclick="tab('rates')">Rates</button><button class="tab" data-t="sum" onclick="tab('sum')">Summary</button><button class="tab" data-t="set" onclick="tab('set')">Settings</button>
 </div></div>
 <div id="setup"></div>
 <div id="bkbar"></div>
@@ -134,6 +134,7 @@ table{border-collapse:collapse;width:100%;font-size:13.5px}td,th{padding:4px 6px
 <div class="row"><input id="amt" class="num" inputmode="decimal" placeholder="Amount" style="font-size:19px;height:38px;flex:1 1 150px" aria-label="Amount"><input id="date" type="date" aria-label="Date"></div>
 <div class="lab">Currency</div><div class="chips" id="curs"></div>
 <div class="lab">Paid with</div><div class="chips" id="pays"></div>
+<div class="lab">Claim</div><div class="chips" id="claimchips"></div><div id="shotrow"></div>
 <div class="row" id="payerrow" hidden><label class="mut" for="payer">Who paid</label><select id="payer"></select></div>
 <div class="row" id="inmainrow" hidden><label class="note" style="display:inline-flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="inmain" onchange="inMainTouched=true">Already in my daily tracker (left out of its file)</label></div>
 <div class="row"><input id="vendor" list="vl" maxlength="60" placeholder="Vendor (optional)" style="flex:2 1 170px"><input id="country" list="cl" maxlength="40" placeholder="Country" style="flex:1 1 110px"><input id="city" list="tl" maxlength="40" placeholder="City" style="flex:1 1 110px"></div>
@@ -176,6 +177,14 @@ table{border-collapse:collapse;width:100%;font-size:13.5px}td,th{padding:4px 6px
 <p class="note">Key in the RM from your statement. Totals are provisional until this is empty.</p>
 <div id="pendlist"></div></div>
 <details class="card"><summary>Confirmed figures</summary><div id="conflist"></div></details>
+</section>
+
+<section class="tp" id="tab-claims" hidden>
+<div class="card"><h2>Claims</h2>
+<div class="chips" id="ckinds"></div><div class="stats" id="cstats" style="margin:4px 0 10px"></div>
+<div class="chips" id="cscopes"></div><div id="clist"></div><div id="cact"></div>
+<div class="row" style="margin-top:12px"><button class="ghost" onclick="claimPack()">Download the claim list</button></div><p class="note" id="cpacknote" style="margin:0"></p></div>
+<details class="card" id="cpaybox"><summary id="cpayh">Payments received</summary><div id="cpays"></div></details>
 </section>
 
 <section class="tp" id="tab-friends" hidden>
@@ -244,6 +253,8 @@ function nextDlg(){
 const uiAlert=msg=>dialog({msg});
 const uiConfirm=(msg,ok)=>dialog({msg,cancel:true,ok});
 const uiPrompt=(msg,o={})=>dialog(Object.assign({msg,input:true,cancel:true},o));
+let claimSel=null,claimTouched=false,ckind='business',cscope='todo',csel={};
+const PH=window.PHOTOS||null;  // receipt photos, kept on the phone page only
 let inMainTouched=false,kitSel={},S=null,curTab='add',cur='',curPicked=false,pay='',cat=0,editing=0,splitOn=false,sel={},val={},lpg=0;
 const lab=c=>c==='MYR'?'RM':c;
 const dec=c=>c==='RM'||c==='MYR'?2:(S&&S.dec[c]!=null?S.dec[c]:2);
@@ -320,7 +331,7 @@ function render(){
   $('#bal').innerHTML=wc.map(c=>`<button class="acard" onclick="tab('cash')"><small>${esc(c)} cash</small><b>${fm(W[c].amt,c)}</b><small${W[c].pending?' class="warn"':''}>${W[c].pending?'RM pending':W[c].amt?'cost '+rm(W[c].rm):'empty'}</small></button>`).join('')
     +cardsUsed
     +S.kitties.map(k=>`<button class="acard" onclick="tab('add');$('#kittybox').open=true;$('#kittybox').scrollIntoView()"><small>${esc(k.name)} kitty</small><b>${fm(k.state.notes,k.currency)}</b><small>${k.members.length} members</small></button>`).join('')
-    +`<button class="acard" onclick="tab('sum')" title="${t.status==='closed'?'Full trip cost':'Full trip cost if the trip were closed today'}"><small>Trip cost${t.status==='closed'?'':' so far'}</small><b>${rm(L.totals.total)}</b><small>${t.status==='closed'?'final':'travel and shopping'}</small></button>`
+    +`<button class="acard" onclick="tab('sum')" title="${t.status==='closed'?'Full trip cost':'Full trip cost if the trip were closed today'}"><small>Trip cost${t.status==='closed'?'':' so far'}</small><b>${rm(L.totals.total-S.report.claims.received)}</b><small>${S.report.claims.received?'after claims':t.status==='closed'?'final':'travel and shopping'}</small></button>`
     +(nKey?`<button class="acard warnc" onclick="tab('pend')"><small>RM to key in</small><b class="warn">${nKey}</b><small>from statements</small></button>`
       :L.pending.count?`<button class="acard warnc" onclick="tab('pend')"><small>Pending</small><b class="warn">${L.pending.count}</b><small>waiting</small></button>`:'');
   $('#bal').insertAdjacentHTML('beforeend',backupMark());backupBar();
@@ -332,7 +343,7 @@ function render(){
   if(!editing&&!$('#country').value&&!$('#city').value){const last=S.expenses.find(e=>!e.reversed&&(e.country||e.city));if(last){$('#country').value=last.country||'';$('#city').value=last.city||''}}
   ['#date','#b_date','#a_date','#l_date','#w_date','#s_date'].forEach(s=>{$(s).max=S.max_date;if(!$(s).value)$(s).value=S.today});
   if(!$('#r_date').value)$('#r_date').value=S.today;
-  addUI();listUI();cashUI();pendUI();friendsUI();sumUI();setUI();if(curTab==='rates')ratesUI();
+  addUI();listUI();cashUI();pendUI();claimsUI();friendsUI();sumUI();setUI();if(curTab==='rates')ratesUI();
 }
 function tab(t){curTab=t;document.querySelectorAll('.tp').forEach(p=>p.hidden=p.id!=='tab-'+t);document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t));if(t==='rates')ratesUI()}
 
@@ -347,6 +358,9 @@ function addUI(){
   $('#pays').innerHTML=P.map(p=>`<button class="chip${p[0]===pay?' on':''}" onclick="pay='${p[0]}';addUI()">${esc(p[1])}</button>`).join('');
   $('#payerrow').hidden=pay!=='other';
   $('#inmainrow').hidden=!pay.startsWith('acct:');if(!inMainTouched)$('#inmain').checked=!!(S.trip.start_date&&$('#date').value&&$('#date').value<S.trip.start_date);
+  if(!claimTouched)claimSel=S.trip.kind==='Business'?'business':null;
+  $('#claimchips').innerHTML=[[null,'Not a claim'],...Object.entries(S.claims)].map(([k,l])=>`<button class="chip${k===claimSel?' on':''}" onclick="claimSel=${k?`'${k}'`:'null'};claimTouched=true;addUI()">${l}</button>`).join('');
+  $('#shotrow').innerHTML=PH?PH.addRow():'';
   fillSel('#payer',others().map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join(''));
   const Cp=S.categories.find(c=>c.id===cat);if(!Cp)cat=0;
   $('#cats').innerHTML=!S.categories.length?'<p class="note">No categories yet. Add them under Settings.</p>'
@@ -392,7 +406,7 @@ async function saveExp(){
   const d=dec(cur),raw=$('#amt').value,amount=amtStr(raw,d);
   if(!amount||+amount<=0||!cat){$('#msg').textContent='Enter an amount above zero and pick a category.';return}
   let note=$('#note').value;if(isFormula(raw))note=(note?note+' · ':'')+'Formula: '+raw.replace(/^=/,'').replace(/\s/g,'');
-  const b={date:$('#date').value,currency:cur,amount,category_id:cat,vendor:$('#vendor').value,country:$('#country').value,city:$('#city').value,note};
+  const b={date:$('#date').value,currency:cur,amount,category_id:cat,vendor:$('#vendor').value,country:$('#country').value,city:$('#city').value,note,claim:claimSel};
   const K=kitNow();
   if(pay==='cash')b.pay='cash';else if(pay==='other'){b.pay='other';b.payer_id=+$('#payer').value}else if(K){b.pay='kitty';b.kitty_id=K.id;b.members=K.members.filter(m=>kitSel[m])}else{b.pay='account';b.account_id=+pay.split(':')[1];b.in_main=$('#inmain').checked}
   if(splitOn){const mode=$('#smode').value,ids=S.travellers.filter(t=>sel[t.id]).map(t=>t.id);
@@ -400,13 +414,14 @@ async function saveExp(){
   if(editing){const r=await uiPrompt('Reason for this correction (required)',{required:true});if(!r)return;b.id=editing;b.reason=r}
   if(!await post(editing?'/api/expense_correct':'/api/expense',b))return;
   const what=(S.categories.find(c=>c.id===cat)||{}).name||'Expense',was=editing;
+  if(PH)await PH.afterSave();
   cancelEdit(true);await load();toast(`${was?'Corrected':'Saved'}: ${what}, ${fm(Math.round(+amount*10**d),cur)}`);
 }
 function setAddHead(){$('#addh').textContent=editing?'Correct expense #'+editing:'Add expense'}
-function cancelEdit(keep){editing=0;inMainTouched=false;cat=0;kitSel={};$('#msg').textContent='';['#amt','#vendor','#note'].forEach(s=>$(s).value='');if(!keep){$('#country').value='';$('#city').value=''}sel={};val={};splitOn=false;$('#save').textContent='Save expense';$('#cancel').hidden=true;if(S&&!S.no_trip)addUI()}
+function cancelEdit(keep){editing=0;inMainTouched=false;claimTouched=false;claimSel=null;if(PH)PH.clearPending();cat=0;kitSel={};$('#msg').textContent='';['#amt','#vendor','#note'].forEach(s=>$(s).value='');if(!keep){$('#country').value='';$('#city').value=''}sel={};val={};splitOn=false;$('#save').textContent='Save expense';$('#cancel').hidden=true;if(S&&!S.no_trip)addUI()}
 function editExp(id){
   const e=S.expenses.find(x=>x.id===id);if(!e)return;
-  cancelEdit();editing=id;inMainTouched=true;$('#inmain').checked=!!e.in_main;cur=e.currency;curPicked=true;cat=e.category_id;pay=e.pay==='cash'?'cash':e.pay==='other'?'other':e.pay==='kitty'?'kitty:'+e.kitty_id:'acct:'+e.account_id;
+  cancelEdit();editing=id;inMainTouched=true;$('#inmain').checked=!!e.in_main;claimSel=e.claim;claimTouched=true;cur=e.currency;curPicked=true;cat=e.category_id;pay=e.pay==='cash'?'cash':e.pay==='other'?'other':e.pay==='kitty'?'kitty:'+e.kitty_id:'acct:'+e.account_id;
   $('#amt').value=(e.amount/10**dec(e.currency)).toFixed(dec(e.currency));$('#date').value=e.date;['vendor','country','city','note'].forEach(k=>$('#'+k).value=e[k]||'');
   if(e.pay==='other'){addUI();$('#payer').value=e.payer_id}
   const me=meId();
@@ -438,7 +453,7 @@ function listUI(){
   $('#list').innerHTML=L.slice(lpg*size,lpg*size+size).map(e=>{const v=e.res||{},r=!!e.reversed;
     const my=r?'':v.pending?'<small class="warn">RM pending</small>':`<small class="mut">My share ${rm(v.my_rm)}</small>`;
     const head=e.date===lastDay?'':`<div class="day"><span>${shortDate(e.date)}</span><span>${rm(dayTot[e.date]||0)}${dayPend[e.date]?' + pending':''}</span></div>`;lastDay=e.date;
-    return head+`<div class="item${r?' rev':''}"><div>${dotOf(e.grp)}<span class="${r?'t':''}">${esc(e.cat)}${e.vendor?' · '+esc(e.vendor):''}</span>${e.replaces_id?` <small>(corrects #${e.replaces_id})</small>`:''}<br><small>#${e.id} · ${payLabel(e)}${e.country||e.city?' · '+esc([e.country,e.city].filter(Boolean).join(' / ')):''}${shareText(e)}${e.note?' · '+esc(e.note):''}${!r&&e.pay==='account'&&e.in_main?' · in daily tracker':''}${r?' · Reversed: '+esc(e.reversed):''}</small></div><div class="amt"><div><span class="${r?'t':''}">${fm(e.amount,e.currency)}</span><br>${my}</div>${!r&&!closed?moreMenu([['Edit',`editExp(${e.id})`],e.pay==='account'?[e.in_main?'Not in daily tracker yet':'Already in daily tracker',`inMain('expense',${e.id},${e.in_main?0:1})`]:null,['Reverse',`rev('expense',${e.id})`]]):''}</div></div>`}).join('')||`<p class="note">${filtered?'No entries match these filters.':'No entries yet.'}</p>`;
+    return head+`<div class="item${r?' rev':''}"><div>${dotOf(e.grp)}<span class="${r?'t':''}">${esc(e.cat)}${e.vendor?' · '+esc(e.vendor):''}</span>${e.replaces_id?` <small>(corrects #${e.replaces_id})</small>`:''}<br><small>#${e.id} · ${payLabel(e)}${e.country||e.city?' · '+esc([e.country,e.city].filter(Boolean).join(' / ')):''}${shareText(e)}${e.note?' · '+esc(e.note):''}${!r&&e.pay==='account'&&e.in_main?' · in daily tracker':''}${!r&&e.claim?' · '+S.claims[e.claim]+', '+claimWord(e):''}${!r&&PH?PH.tag(e.id):''}${r?' · Reversed: '+esc(e.reversed):''}</small></div><div class="amt"><div><span class="${r?'t':''}">${fm(e.amount,e.currency)}</span><br>${my}</div>${!r?moreMenu([!closed&&['Edit',`editExp(${e.id})`],!closed&&e.pay==='account'&&[e.in_main?'Not in daily tracker yet':'Already in daily tracker',`inMain('expense',${e.id},${e.in_main?0:1})`],!e.claim_paid&&['Claim type',`claimAsk(${e.id})`],PH&&['Receipt photos',`PH.open(${e.id})`],!closed&&['Reverse',`rev('expense',${e.id})`]]):''}</div></div>`}).join('')||`<p class="note">${filtered?'No entries match these filters.':'No entries yet.'}</p>`;
   $('#pager').innerHTML=L.length>size?`<button class="chip sm" ${lpg?'':'disabled'} onclick="lpg--;listUI()">Previous</button><span class="note" style="margin:0">Page ${lpg+1} of ${pages}</span><button class="chip sm" ${lpg+1<pages?'':'disabled'} onclick="lpg++;listUI()">Next</button>`:'';
 }
 
@@ -615,19 +630,24 @@ function sumUI(){
   const pf=Object.entries(L.pending.foreign);
   const list=(o,sortKey,g)=>Object.entries(o).sort(sortKey||((a,b)=>b[1]-a[1])).map(([k,v])=>`<div class="cl"><span>${g?dotOf(g):''}${esc(k)}</span><span>${rm(v)}</span></div>`).join('')||'<p class="mut">Nothing confirmed yet.</p>';
   const days=t.start_date&&t.end_date?Math.round((new Date(t.end_date)-new Date(t.start_date))/864e5)+1:0;
-  const bud=t.budget_sen?`<div class="cl"><span>Budget</span><span>${rm(T.total)} of ${rm(t.budget_sen)}</span></div><div class="bar"><i class="${T.total>t.budget_sen?'over':''}" style="width:${Math.min(T.total/t.budget_sen*100,100)}%"></i></div>`:'';
+  const CL=rp.claims,got=CL.received,net=T.total-got,anyClaim=Object.values(CL.types).some(x=>x.n_todo+x.n_sent+x.n_paid);
+  const bud=t.budget_sen?`<div class="cl"><span>Budget${got?' (after claims)':''}</span><span>${rm(net)} of ${rm(t.budget_sen)}</span></div><div class="bar"><i class="${net>t.budget_sen?'over':''}" style="width:${Math.max(Math.min(net/t.budget_sen*100,100),0)}%"></i></div>`:'';
   const left=Object.entries(L.wallets).filter(([c,w])=>w.amt>0);
   const catList=g=>{const o={};for(const[k,v]of Object.entries(rp.cat))if((rp.cat_grp[k]||'travel')===g)o[k]=v;return Object.keys(o).length?list(o,null,g):'<p class="mut">Nothing confirmed yet.</p>'};
   const shop=rp.groups.shopping||0,travelSpend=T.spend-shop,travel=travelSpend+T.fx+T.leftover+T.rounding;
   const line=(l,v,b)=>`<div class="cl"><span>${b?'<b>'+l+'</b>':l}</span><span>${b?'<b>'+rm(v)+'</b>':rm(v)}</span></div>`;
   const card=(h,b)=>`<div class="card"><h2>${h}</h2>${b}</div>`;
-  $('#sum').innerHTML=`<div class="card"><h2>Trip cost</h2><div class="stats"><div><small>${closed?'Full trip cost':'Full trip cost if closed today'}</small><b>${rm(T.total)}</b></div><div><small>Travel cost</small><b>${rm(travel)}</b></div><div><small>Shopping</small><b>${rm(shop)}</b></div>${days?`<div><small>Travel cost per day (${days} days)</small><b>${rm(Math.floor(travel/days))}</b></div>`:''}${t.start_date&&rp.before?`<div><small>Paid before departure</small><b>${rm(rp.before)}</b></div>`:''}</div></div>`
+  $('#sum').innerHTML=`<div class="card"><h2>Trip cost</h2><div class="stats"><div><small>${closed?'Full trip cost':'Full trip cost if closed today'}</small><b>${rm(T.total)}</b></div>${got?`<div><small>After claims received</small><b>${rm(net)}</b></div>`:''}<div><small>Travel cost</small><b>${rm(travel)}</b></div><div><small>Shopping</small><b>${rm(shop)}</b></div>${days?`<div><small>Travel cost per day (${days} days)</small><b>${rm(Math.floor(travel/days))}</b></div>`:''}${t.start_date&&rp.before?`<div><small>Paid before departure</small><b>${rm(rp.before)}</b></div>`:''}</div></div>`
    +card('How the full trip cost adds up',line('Travel spending',travelSpend)+line('Settlement differences',T.fx)+line('Leftover cash charged',T.leftover)+line('Rounding difference',T.rounding)
    +line('Travel cost',travel,1)+line('Shopping',shop)+line('Full trip cost',T.total,1)
+   +(got?line('Claims received',-got)+line('Trip cost after claims',net,1):'')
    +'<p class="note" style="margin:10px 0 0">Travel cost compares trips. Shopping is what you bought to keep.</p>'
    +bud
    +(L.pending.count?`<p class="warn">${L.pending.count} ${L.pending.count===1?'item has':'items have'} RM pending and ${L.pending.count===1?'is':'are'} not in the total yet${pf.length?': my share of '+pf.map(([c,v])=>fm(v,c)).join(', '):''}.</p>`:'')
    +(left.length?`<p class="note">Notes still in hand: ${left.map(([c,w])=>fm(w.amt,c)).join(', ')}. Their cost is charged to this trip, so they can come into your next trip at RM 0.</p>`:''))
+   +(anyClaim?card('Claims',Object.entries(S.claims).filter(([k])=>CL.types[k].n_todo+CL.types[k].n_sent+CL.types[k].n_paid).map(([k,l])=>{const x=CL.types[k];
+      return `<h3>${l}</h3>`+line('To claim',x.todo)+line('Submitted, waiting',x.sent)+line('Received',x.received)+(x.pending?`<p class="warn note">${x.pending} with RM pending.</p>`:'')}).join('')
+      +`<div class="row" style="margin-top:8px"><button class="ghost" onclick="tab('claims')">Open Claims</button></div>`):'')
    +card(dotOf('travel')+'Travel cost by category',catList('travel'))+card(dotOf('shopping')+'Shopping by category',catList('shopping'))
    +card('By place',list(rp.place))+card('By day',list(Object.fromEntries(Object.entries(rp.day).map(([d,v])=>[shortDate(d),v])),(a,b)=>0))
    +card('My share in each currency',Object.entries(rp.cur).map(([c,v])=>`<div class="cl"><span>${esc(lab(c))}</span><span>${fm(v,c)}</span></div>`).join('')||'<p class="mut">None.</p>');
@@ -637,6 +657,47 @@ async function inMain(kind,id,value){if(await post('/api/set_in_main',{kind,id,v
 async function closeTrip(){if(!(await uiConfirm('Close this trip? Every entry will be locked until you reopen it.','Close trip')&&await post('/api/close_trip',{})))return;await load();
   if(await uiConfirm('The trip is closed. Back up the final copy now? That file holds everything, so older backups of this trip can go.','Back up'))backupNow()}
 async function reopenTrip(){const r=await uiPrompt('Reason for reopening the trip (required)',{required:true});if(!r)return;if(await post('/api/reopen_trip',{reason:r}))load()}
+/* ---------- Claims ---------- */
+const claimSt=e=>e.claim_paid?'paid':e.claim_sent?'sent':'todo';
+const claimWord=e=>e.claim_paid?'paid':e.claim_sent?'submitted '+shortDate(e.claim_sent):'to claim';
+const csIds=()=>Object.keys(csel).filter(k=>csel[k]).map(Number).filter(i=>S.expenses.some(e=>e.id===i&&!e.reversed&&e.claim===ckind&&!e.claim_paid));
+function claimsUI(){
+  const C=S.report.claims,t=C.types[ckind]||C.types.business;
+  $('#ckinds').innerHTML=Object.entries(S.claims).map(([k,l])=>`<button class="chip${k===ckind?' on':''}" onclick="ckind='${k}';csel={};claimsUI()">${l}</button>`).join('');
+  $('#cstats').innerHTML=`<div><small>To claim (${t.n_todo})</small><b>${rm(t.todo)}</b></div><div><small>Submitted (${t.n_sent})</small><b>${rm(t.sent)}</b></div><div><small>Received</small><b>${rm(t.received)}</b></div>`
+    +(t.pending?`<div><small>RM pending</small><b class="warn">${t.pending}</b></div>`:'');
+  $('#cscopes').innerHTML=[['todo','To claim'],['sent','Submitted'],['paid','Paid'],['all','All']].map(([k,l])=>`<button class="chip sm${k===cscope?' on':''}" onclick="cscope='${k}';claimsUI()">${l}</button>`).join('');
+  const L=S.expenses.filter(e=>!e.reversed&&e.claim===ckind&&(cscope==='all'||claimSt(e)===cscope)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.seq-b.seq);
+  const free=L.filter(e=>!e.claim_paid);
+  $('#clist').innerHTML=(free.length?`<div class="row" style="justify-content:space-between;margin:4px 0"><span class="note" style="margin:0">Tick expenses to mark them submitted or paid.</span><button class="x" onclick="${free.every(e=>csel[e.id])?'csel={}':`csel={};[${free.map(e=>e.id)}].forEach(i=>csel[i]=true)`};claimsUI()">${free.every(e=>csel[e.id])?'Clear':'Select all'}</button></div>`:'')
+    +L.map(e=>{const v=e.res||{};return `<div class="item"><label style="display:flex;gap:8px;align-items:flex-start;flex:1;min-width:0;cursor:pointer">${e.claim_paid?'<span style="width:16px;flex:0 0 auto"></span>':`<input type="checkbox" style="margin-top:4px" ${csel[e.id]?'checked':''} onchange="csel[${e.id}]=this.checked;claimAct()">`}<span>${dotOf(e.grp)}${esc(e.cat)}${e.vendor?' · '+esc(e.vendor):''}<br><small>#${e.id} · ${shortDate(e.date)} · ${claimWord(e)}${PH?PH.tag(e.id,true):''}</small></span></label>`
+      +`<div class="amt"><div>${fm(e.amount,e.currency)}<br><small class="mut">${v.my_rm==null?'RM pending':'My share '+rm(v.my_rm)}</small></div>${moreMenu([PH&&['Receipt photos',`PH.open(${e.id})`],S.trip.status!=='closed'&&['Edit',`editExp(${e.id})`],!e.claim_paid&&['Not a claim',`claimSet([${e.id}],null)`]])}</div></div>`}).join('')
+    ||`<p class="note">${cscope==='todo'?'Nothing to claim. Pick Business claim or Tax refund when you add an expense, or use Claim type on an entry.':'Nothing here.'}</p>`;
+  claimAct();
+  $('#cpacknote').textContent=PH?'One zip with the list and every receipt photo, named by date, vendor and amount.':'A CSV list. The receipt photos are on the phone page.';
+  const P=S.claim_payments.filter(p=>p.kind===ckind);
+  $('#cpayh').textContent='Payments received'+(P.length?` (${P.filter(p=>!p.reversed).length})`:'');
+  $('#cpays').innerHTML=P.map(p=>{const r=!!p.reversed;return `<div class="item${r?' rev':''}"><div><span class="${r?'t':''}">P#${p.id} ${shortDate(p.date)}</span><br><small>${p.expense_ids.map(i=>'#'+i).join(', ')}${p.acct?' · '+esc(p.acct):''}${p.note?' · '+esc(p.note):''}${r?' · Reversed: '+esc(p.reversed):''}</small></div><div class="amt"><div class="${r?'t':''}">${rm(p.rm_sen)}</div>${r?'':moreMenu([['Reverse',`rev('claim_payment',${p.id})`]])}</div></div>`}).join('')||'<p class="note">None yet.</p>';
+}
+function claimAct(){
+  const ids=csIds();if(!ids.length){$('#cact').innerHTML='';return}
+  const sum=ids.reduce((a,i)=>a+((S.expenses.find(e=>e.id===i).res||{}).my_rm||0),0);
+  $('#cact').innerHTML=`<div class="box" style="margin-top:10px"><b>${ids.length} selected</b> <span class="mut">· my share ${rm(sum)}</span>
+    <div class="lab">Submitted on</div><div class="row"><input type="date" id="c_sdate" value="${S.today}" max="${S.max_date}"><button class="ghost" onclick="claimSubmit()">Mark as submitted</button><button class="x" onclick="claimSubmit(true)">clear the date</button></div>
+    <div class="lab">Payment received</div><div class="row"><input type="date" id="c_pdate" value="${S.today}" max="${S.max_date}" aria-label="Date received"><input id="c_prm" class="num s" inputmode="decimal" value="${(sum/100).toFixed(2)}" aria-label="RM received"><select id="c_pacct" aria-label="Paid into"><option value="">Paid into (optional)</option>${S.accounts.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></div>
+    <div class="row"><input id="c_pnote" maxlength="200" placeholder="Note (optional)" style="flex:1 1 200px"><button class="go" onclick="claimPay()">Record payment</button></div></div>`;
+}
+async function claimSubmit(clear){if(await post('/api/claim_submit',{ids:csIds(),date:clear?null:$('#c_sdate').value})){csel={};load()}}
+async function claimPay(){const v=amtStr($('#c_prm').value,2);if(!v||+v<=0){uiAlert('Enter the RM received.');return}
+  if(await post('/api/claim_paid',{ids:csIds(),date:$('#c_pdate').value,rm:v,account_id:$('#c_pacct').value?+$('#c_pacct').value:null,note:$('#c_pnote').value})){csel={};cscope='paid';load()}}
+async function claimSet(ids,claim){if(await post('/api/claim_set',{ids,claim}))load()}
+async function claimAsk(id){const e=S.expenses.find(x=>x.id===id);if(!e)return;const opts=['Not a claim',...Object.values(S.claims)];
+  const v=await uiPrompt('Claim type for #'+id+' '+(e.vendor||e.cat),{options:opts,value:e.claim?S.claims[e.claim]:'Not a claim'});if(v==null)return;
+  claimSet([id],Object.keys(S.claims).find(k=>S.claims[k]===v)||null)}
+function claimPack(){const scope=cscope==='paid'||cscope==='all'?'all':'open';
+  if(!S.expenses.some(e=>!e.reversed&&e.claim===ckind&&(scope==='all'||!e.claim_paid))){uiAlert('There is nothing to claim here.');return}
+  return PH.pack(ckind,scope)}
+
 /* ---------- Settings ---------- */
 function setUI(){
   const t=S.trip;

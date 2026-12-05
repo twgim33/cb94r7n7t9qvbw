@@ -13,7 +13,8 @@
   const TRIP_KINDS = ['Overseas', 'Local', 'Business'];
   const ACCOUNT_TYPES = ['Credit card', 'Debit card', 'Bank', 'eWallet'];
   const TABLES = ['currencies', 'travellers', 'categories', 'accounts', 'cash_in', 'expenses', 'expense_shares', 'settlements',
-    'confirmations', 'reversals', 'kitties', 'kitty_members', 'kitty_moves', 'audit_log'];
+    'confirmations', 'reversals', 'kitties', 'kitty_members', 'kitty_moves', 'audit_log', 'claim_payments', 'claim_items'];
+  const NEWER_TABLES = ['claim_payments', 'claim_items']; // trips saved before claims do not have these
   const FORMAT = 'trip-tracker', VERSION = 1;
   /* Travel cost is what the trip itself cost; shopping is what was bought to keep. Both make up the full trip cost. */
   const GROUPS = { travel: 'Travel cost', shopping: 'Shopping' };
@@ -32,6 +33,8 @@
     ['Shoes and accessories', 'shopping', 'Shoes, bags, belts, hats, jewellery and watches'],
   ];
   const isStr = v => typeof v === 'string';
+  /* Claims: a business claim is paid back by an employer, a tax refund is the tax given back on shopping. */
+  const CLAIMS = { business: 'Business claim', tax_refund: 'Tax refund' };
 
   /* ---------- Clock. The tests can set a fixed date. ---------- */
   const clock = { today: null };
@@ -296,10 +299,16 @@
     const sh = pay === 'kitty' ? kittyShares(k, kittyMemberIds(db, k.id), d.members, amt)
       : buildShares(truthy(d.split) ? d.split : null, amt, payer, me, dec, new Set(db.travellers.map(t => t.id)));
     if (payer !== me && !sh.some(([t]) => t === me)) fail('You did not pay this and you have no share in it, so there is nothing to record.');
+    const old = replaces ? db.expenses.find(e => e.id === replaces) : null;
+    const claim = old && (d.claim === undefined || d.claim === null) ? old.claim : vClaim(d.claim); // a correction keeps the claim unless the page changes it
+    const sent = old && claim === old.claim ? old.claim_sent : null;
+    if (replaces && paidIds(db).has(replaces) && claim !== old.claim) fail('This expense has a claim payment. Reverse the payment under Claims first.');
     const i = nextId(db.expenses);
     db.expenses.push({ id: i, seq: nextSeq(db), date, category_id: cat.id, currency: cur, amount: amt, pay, account_id: acct, payer_id: payer, vendor, country, city, note,
-      replaces_id: replaces, created_at: now(), kitty_id: pay === 'kitty' ? k.id : null, in_main: pay === 'account' ? inMainOf(db, d, date) : 0 });
+      replaces_id: replaces, created_at: now(), kitty_id: pay === 'kitty' ? k.id : null, in_main: pay === 'account' ? inMainOf(db, d, date) : 0,
+      claim, claim_sent: sent });
     sh.forEach(([t, s]) => db.expense_shares.push({ expense_id: i, traveller_id: t, share: s }));
+    if (replaces) db.claim_items.forEach(r => { if (r.expense_id === replaces && !isReversed(db, 'claim_payment', r.payment_id)) r.expense_id = i; }); // a paid claim follows the correction
     return i;
   }
   function addExpense(db, d) { const i = insertExpense(db, d); log(db, 'add', `Expense #${i} added.`); }
@@ -311,14 +320,77 @@
     const n = insertExpense(db, d, old);
     log(db, 'correct', `Expense #${old} was replaced by expense #${n}. Reason: ${reason}`);
   }
-  const REV_TABLES = { expense: 'expenses', cash_in: 'cash_in', settlement: 'settlements', kitty_move: 'kitty_moves' };
-  const REV_WORDS = { expense: 'Expense', cash_in: 'Cash entry', settlement: 'Settlement', kitty_move: 'Kitty entry' };
+  /* ---------- Claims ----------
+     A claim is to claim, then submitted (with the date), then paid when the money comes in. The money received lowers the trip
+     cost. One payment can cover several expenses of the same kind, and it can be recorded after the trip is closed. */
+  function vClaim(x) {
+    if (!truthy(x)) return null;
+    if (!isStr(x) || !(x in CLAIMS)) fail('Choose Business claim or Tax refund.');
+    return x;
+  }
+  const paidIds = db => new Set(db.claim_items.filter(r => !isReversed(db, 'claim_payment', r.payment_id)).map(r => r.expense_id));
+  function claimRows(db, d, maxN = 500) {
+    const ids = d.ids;
+    if (!Array.isArray(ids) || !ids.length) fail('Pick at least one expense.');
+    if (ids.length > maxN) fail(`Pick at most ${maxN} expenses at a time.`);
+    const out = [];
+    for (const x of ids) {
+      const i = vId(x, 'an expense');
+      const r = db.expenses.find(e => e.id === i);
+      if (!r || isReversed(db, 'expense', i)) fail(`Expense #${i} is no longer in the trip.`);
+      if (!out.some(o => o.id === i)) out.push(r);
+    }
+    return out;
+  }
+  const refs = rows => rows.map(r => `#${r.id}`).join(', ');
+  function claimSet(db, d) {
+    const kind = vClaim(d.claim);
+    const rows = claimRows(db, d), paid = paidIds(db);
+    for (const r of rows) if (paid.has(r.id) && r.claim !== kind) fail(`Expense #${r.id} has a claim payment. Reverse the payment first.`);
+    const change = rows.filter(r => r.claim !== kind);
+    if (!change.length) return;
+    change.forEach(r => { r.claim = kind; r.claim_sent = null; });
+    log(db, 'claim', `${change.length === 1 ? 'Expense' : 'Expenses'} ${refs(change)} ` + (kind ? `marked as ${CLAIMS[kind]}.` : 'no longer a claim.'));
+  }
+  function claimSubmit(db, d) {
+    const date = truthy(d.date) ? checkDate(d.date) : null;
+    const rows = claimRows(db, d), paid = paidIds(db);
+    for (const r of rows) {
+      if (!r.claim) fail(`Expense #${r.id} is not marked as a claim.`);
+      if (paid.has(r.id)) fail(`Expense #${r.id} is already paid.`);
+    }
+    const change = rows.filter(r => r.claim_sent !== date);
+    if (!change.length) return;
+    change.forEach(r => { r.claim_sent = date; });
+    log(db, 'claim', (date ? `Claim submitted on ${date}: ` : 'Submitted date removed: ') + (change.length === 1 ? 'expense ' : 'expenses ') + refs(change) + '.');
+  }
+  function claimPaid(db, d) {
+    const date = checkDate(d.date);
+    const rm = vRm(d.rm, 'The RM received');
+    let acct = null;
+    if (truthy(d.account_id)) { const a = byId(db.accounts, d.account_id); if (!a) fail('That account does not exist.'); acct = a.id; }
+    const note = vText(d.note, 'The note', 200);
+    const rows = claimRows(db, d), paid = paidIds(db);
+    for (const r of rows) {
+      if (!r.claim) fail(`Expense #${r.id} is not marked as a claim.`);
+      if (paid.has(r.id)) fail(`Expense #${r.id} is already paid.`);
+    }
+    const kinds = new Set(rows.map(r => r.claim));
+    if (kinds.size > 1) fail('Record business claims and tax refunds as separate payments.');
+    const kind = [...kinds][0], i = nextId(db.claim_payments);
+    db.claim_payments.push({ id: i, seq: nextSeq(db), date, kind, rm_sen: rm, account_id: acct, note, created_at: now() });
+    rows.forEach(r => db.claim_items.push({ payment_id: i, expense_id: r.id }));
+    log(db, 'claim', `Claim payment #${i}: received ${rmf(rm)} for ${CLAIMS[kind].toLowerCase()} ` + (rows.length === 1 ? 'expense ' : 'expenses ') + refs(rows) + '.');
+  }
+  const REV_TABLES = { expense: 'expenses', cash_in: 'cash_in', settlement: 'settlements', kitty_move: 'kitty_moves', claim_payment: 'claim_payments' };
+  const REV_WORDS = { expense: 'Expense', cash_in: 'Cash entry', settlement: 'Settlement', kitty_move: 'Kitty entry', claim_payment: 'Claim payment' };
   function reverse(db, d) {
     const k = d.kind;
     if (!isStr(k) || !(k in REV_TABLES)) fail('Unknown entry type.');
     const reason = vReason(d.reason);
     const i = vId(d.id, 'an entry');
     if (!db[REV_TABLES[k]].some(r => r.id === i) || isReversed(db, k, i)) fail('That entry cannot be reversed.');
+    if (k === 'expense' && paidIds(db).has(i)) fail('This expense has a claim payment. Reverse the payment under Claims first.');
     db.reversals.push({ kind: k, row_id: i, reason, at: now() });
     log(db, 'reverse', `${REV_WORDS[k]} #${i} was reversed. Reason: ${reason}`);
   }
@@ -516,15 +588,18 @@
 
   const ACTIONS = { settings: tripSettings, currency_add: currencyAdd, currency_delete: currencyDelete, item: manage, expense: addExpense,
     expense_correct: correctExpense, reverse, cash: cashAdd, swap: swapAdd, confirm, settle: settleAdd, close_trip: closeTrip,
-    kitty_add: kittyAdd, kitty_member: kittyMember, kitty_move: kittyMove, kitty_moves: kittyMoves, reopen_trip: reopenTrip, set_in_main: setInMain };
+    kitty_add: kittyAdd, kitty_member: kittyMember, kitty_move: kittyMove, kitty_moves: kittyMoves, claim_set: claimSet, claim_submit: claimSubmit, claim_paid: claimPaid, reopen_trip: reopenTrip, set_in_main: setInMain };
 
   /* Run one action on a copy of the trip. Returns the new trip, or throws InputError with the reason it was refused.
      A change is refused when the trip is closed (except reopening), when its input is wrong, or when it would leave
      cash or a kitty below zero on any day. */
+  const CLOSED_OK = ['claim_set', 'claim_submit', 'claim_paid']; // claims are paid after the trip, so these work on a closed trip too
   function write(db, action, d) {
     const fn = ACTIONS[action];
     if (!fn) fail('Unknown operation.');
-    if (db.trip.status !== 'open' && action !== 'reopen_trip') fail('This trip is closed. Reopen it under Summary to make changes.');
+    const dd0 = d && typeof d === 'object' ? d : {};
+    if (db.trip.status !== 'open' && action !== 'reopen_trip' && !CLOSED_OK.includes(action) && !(action === 'reverse' && dd0.kind === 'claim_payment'))
+      fail('This trip is closed. Reopen it under Summary to make changes.');
     const copy = upgrade(JSON.parse(JSON.stringify(db)));
     const before = ledger(copy);
     fn(copy, d && typeof d === 'object' ? d : {});
@@ -535,6 +610,11 @@
 
   /* A trip saved by an older version of this page: every category counts as a travel cost, with no hint, in the order it was added. */
   function upgrade(db) {
+    for (const t of NEWER_TABLES) if (!Array.isArray(db[t])) db[t] = [];
+    for (const e of db.expenses) {
+      if (e.claim === undefined) e.claim = null;
+      if (e.claim_sent === undefined) e.claim_sent = null;
+    }
     for (const c of db.categories) {
       if (!isStr(c.grp) || !(c.grp in GROUPS)) c.grp = 'travel';
       if (!isStr(c.hint)) c.hint = '';
@@ -560,9 +640,15 @@
     const newest = (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.seq - a.seq);
     const kitNames = new Map(db.kitties.map(k => [k.id, k.name]));
     const g = (m, k) => m.has(k) ? m.get(k) : null;
+    const items = new Map();
+    [...db.claim_items].sort((a, b) => a.expense_id - b.expense_id).forEach(r => { if (!items.has(r.payment_id)) items.set(r.payment_id, []); items.get(r.payment_id).push(r.expense_id); });
+    const pays = [...db.claim_payments].sort(newest).map(r => ({ ...r, expense_ids: items.get(r.id) || [], acct: (accts.get(r.account_id) || {}).name ?? null,
+      reversed: g(rev, 'claim_payment:' + r.id) }));
+    const paidBy = new Map();
+    pays.filter(p => !p.reversed).forEach(p => p.expense_ids.forEach(i => paidBy.set(i, p.id)));
     const exps = [...db.expenses].sort(newest).map(r => ({ ...r, cat: cats.has(r.category_id) ? cats.get(r.category_id) : '?', grp: catGrp.has(r.category_id) ? catGrp.get(r.category_id) : 'travel',
       acct: (accts.get(r.account_id) || {}).name ?? null, payer: (trav.get(r.payer_id) || {}).name ?? null, shares: shares.get(r.id) || [],
-      reversed: g(rev, 'expense:' + r.id), res: L.expenses[r.id] ?? null, confirmed: (conf.get('expense:' + r.id) || {}).rm_sen ?? null, kitty: g(kitNames, r.kitty_id) }));
+      reversed: g(rev, 'expense:' + r.id), res: L.expenses[r.id] ?? null, confirmed: (conf.get('expense:' + r.id) || {}).rm_sen ?? null, claim_paid: paidBy.has(r.id) ? paidBy.get(r.id) : null, kitty: g(kitNames, r.kitty_id) }));
     const cash = [...db.cash_in].sort(newest).map(r => ({ ...r, acct: (accts.get(r.account_id) || {}).name ?? null, reversed: g(rev, 'cash_in:' + r.id),
       res: L.cash[r.id] ?? null, confirmed: conf.has('cash_in:' + r.id) ? conf.get('cash_in:' + r.id).rm_sen : null }));
     const sets = [...db.settlements].sort(newest).map(r => ({ ...r, name: (trav.get(r.traveller_id) || {}).name ?? null, reversed: g(rev, 'settlement:' + r.id), res: L.settlements[r.id] ?? null }));
@@ -589,15 +675,74 @@
       rep.cat_grp[x.cat] = x.grp;
       for (const [k, key] of [['cat', x.cat], ['day', x.date], ['place', [x.country, x.city].filter(Boolean).join(' / ') || 'No place']]) rep[k][key] = (rep[k][key] || 0) + v.my_rm;
     }
+    rep.claims = claimReport(exps, pays);
     return { trip: t, home: HOME, dec: dd, known: KNOWN, kinds: TRIP_KINDS, account_types: ACCOUNT_TYPES, today: todayStr(), max_date: maxDate(),
-      categories: catRows, groups: GROUPS, accounts: [...accts.values()].sort((a, b) => a.id - b.id),
+      categories: catRows, groups: GROUPS, claims: CLAIMS, claim_payments: pays, accounts: [...accts.values()].sort((a, b) => a.id - b.id),
       travellers: travList, L, expenses: exps, cash, settlements: sets, kitties, kitty_moves: kmoves, sug, history: hist, report: rep };
   }
   /* The full trip cost in two parts. Travel cost is the travel spending plus the cost of exchanging money: settlement differences,
      leftover cash and rounding. Shopping is what was bought to keep. The two parts always add up to the full trip cost. */
-  function splitTotal(T, groups) {
-    const shop = groups.shopping || 0, spendTravel = T.spend - shop;
-    return { travel_spend: spendTravel, travel: spendTravel + T.fx + T.leftover + T.rounding, shopping: shop };
+  function splitTotal(T, groups, claims) {
+    const shop = groups.shopping || 0, spendTravel = T.spend - shop, travel = spendTravel + T.fx + T.leftover + T.rounding;
+    const back = (claims || {}).by_group || {}, got = (claims || {}).received || 0;
+    return { travel_spend: spendTravel, travel, shopping: shop, received: got,
+      travel_net: travel - (back.travel || 0), shopping_net: shop - (back.shopping || 0), net: T.total - got };
+  }
+  /* Claim totals from my share of each expense, in RM. A payment is shared out over its expenses by my share, so its RM comes off
+     travel cost or shopping in the right part; the last expense takes what is left after rounding down. */
+  function claimReport(exps, pays) {
+    const out = { types: Object.fromEntries(Object.keys(CLAIMS).map(k => [k, { todo: 0, sent: 0, paid: 0, n_todo: 0, n_sent: 0, n_paid: 0, pending: 0, received: 0 }])),
+      received: 0, by_group: Object.fromEntries(Object.keys(GROUPS).map(g => [g, 0])) };
+    const byId = new Map(exps.map(x => [x.id, x]));
+    for (const x of exps) {
+      if (x.reversed || !x.claim || !(x.claim in CLAIMS)) continue;
+      const t = out.types[x.claim], st = x.claim_paid ? 'paid' : x.claim_sent ? 'sent' : 'todo', my = (x.res || {}).my_rm;
+      t['n_' + st] += 1;
+      if (my == null) t.pending += 1; else t[st] += my;
+    }
+    for (const p of pays) {
+      if (p.reversed) continue;
+      out.received += p.rm_sen;
+      if (p.kind in out.types) out.types[p.kind].received += p.rm_sen;
+      const its = p.expense_ids.filter(i => byId.has(i)).map(i => byId.get(i));
+      if (!its.length) continue;
+      const w = its.map(x => Math.max((x.res || {}).my_rm || 0, 0)), tot = w.reduce((a, b) => a + b, 0);
+      let left = p.rm_sen;
+      its.forEach((x, n) => {
+        let part = n === its.length - 1 ? left : (!tot ? 0 : Number(BigInt(p.rm_sen) * BigInt(w[n]) / BigInt(tot)));
+        if (!tot) part = n === 0 ? p.rm_sen : 0;
+        left -= part;
+        out.by_group[x.grp] = (out.by_group[x.grp] || 0) + part;
+      });
+    }
+    return out;
+  }
+  const claimState = x => x.claim_paid ? 'Paid' : x.claim_sent ? `Submitted ${x.claim_sent}` : 'To claim';
+  /* The list to send with a claim: one kind, oldest first. scope open: not paid yet; all: every claim of that kind.
+     photos gives the receipt file names of each expense. */
+  function claimsCsv(db, kind, scope, photos) {
+    if (!(isStr(kind) && kind in CLAIMS)) fail('Choose Business claim or Tax refund.');
+    const s = state(db), dd = s.dec;
+    const safe = x => (x && '=+-@\t\r'.includes(String(x)[0])) ? "'" + x : x;
+    const num = (m, cur) => m == null ? '' : numStr(m, dd[cur] != null ? dd[cur] : 2);
+    const cell = v => { if (v == null) return ''; const t = String(v); return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+    const L = s.expenses.filter(x => !x.reversed && x.claim === kind && (scope === 'all' || !x.claim_paid))
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.seq - b.seq));
+    if (!L.length) fail('There is nothing to claim here.');
+    const rows = [], w = r => rows.push(r.map(cell).join(','));
+    w([safe(s.trip.name), CLAIMS[kind], scope !== 'all' ? 'Not paid yet' : 'All']);
+    w(['Ref', 'Date', 'Vendor', 'Category', 'Country', 'City', 'Currency', 'Bill amount', 'My share', 'My RM', 'Paid with', 'Status', 'Receipt files', 'Note']);
+    let tot = 0, pend = 0;
+    for (const x of L) {
+      const v = x.res || {};
+      const paid = x.pay === 'cash' ? 'Cash' : x.pay === 'account' ? (x.acct || '') : x.pay === 'kitty' ? `${x.kitty} kitty` : 'Paid by ' + (x.payer || '');
+      if (v.my_rm == null) pend++; else tot += v.my_rm;
+      w([`E#${x.id}`, x.date, safe(x.vendor), safe(x.cat), safe(x.country), safe(x.city), x.currency, num(x.amount, x.currency), num(v.mine, x.currency), num(v.my_rm, 'MYR'),
+        safe(paid), claimState(x), ((photos || {})[x.id] || []).join('; '), safe(x.note)]);
+    }
+    w([]);
+    w(['Total my RM', num(tot, 'MYR')].concat(pend ? [`plus ${pend} with RM pending`] : []));
+    return '\ufeff' + rows.map(r => r + '\r\n').join('');
   }
   function rates(db, upto) {
     upto = vDate(upto, 'The date');
@@ -635,13 +780,15 @@
     const t = s.trip;
     w([safe(t.name), t.kind, t.start_date || '', t.end_date || '', t.status === 'closed' ? 'closed' : 'open']);
     w([]); w(['Expenses']);
-    w(['Ref', 'Date', 'Category', 'Group', 'Vendor', 'Country', 'City', 'Currency', 'Bill amount', 'Paid with', 'My share', 'Bill RM', 'My RM', 'RM per minor unit', 'Status', 'Note']);
+    w(['Ref', 'Date', 'Category', 'Group', 'Vendor', 'Country', 'City', 'Currency', 'Bill amount', 'Paid with', 'My share', 'Bill RM', 'My RM', 'RM per minor unit', 'Status', 'Note',
+      'Claim', 'Claim status']);
     for (const x of [...s.expenses].reverse()) {
       const v = x.res || {};
       const paid = x.pay === 'cash' ? 'Cash' : x.pay === 'account' ? (x.acct || '') : x.pay === 'kitty' ? `${x.kitty} kitty` : 'Paid by ' + (x.payer || '');
       const status = x.reversed ? 'Reversed' : v.pending ? 'Pending' : 'Confirmed';
       w([`E#${x.id}`, x.date, safe(x.cat), GROUPS[x.grp] || '', safe(x.vendor), safe(x.country), safe(x.city), x.currency, num(x.amount, x.currency), safe(paid), num(v.mine, x.currency),
-        num(v.bill_rm, 'MYR'), num(v.my_rm, 'MYR'), rateStr(v.bill_rm, x.amount), status, safe(x.reversed || x.note)]);
+        num(v.bill_rm, 'MYR'), num(v.my_rm, 'MYR'), rateStr(v.bill_rm, x.amount), status, safe(x.reversed || x.note),
+        CLAIMS[x.claim] || '', x.claim ? claimState(x) : '']);
     }
     w([]); w(['Cash']);
     w(['Ref', 'Date', 'Kind', 'Currency', 'Amount', 'From', 'RM', 'RM per minor unit', 'Status']);
@@ -664,11 +811,16 @@
       w([`S#${x.id}`, x.date, safe(x.name), x.direction === 'in' ? 'Received' : 'Paid', num(x.amount, S), x.method, num(x.rm_sen, 'MYR'), num(v.fx, 'MYR'),
         x.reversed ? 'Reversed' : v.fx == null ? 'Pending' : 'Confirmed']);
     }
+    w([]); w(['Claim payments']);
+    w(['Ref', 'Date', 'Kind', 'RM received', 'Account', 'Expenses', 'Status', 'Note']);
+    for (const x of [...s.claim_payments].reverse())
+      w([`P#${x.id}`, x.date, CLAIMS[x.kind] || '', num(x.rm_sen, 'MYR'), safe(x.acct || ''), x.expense_ids.map(i => `E#${i}`).join(' '), x.reversed ? 'Reversed' : 'Received', safe(x.reversed || x.note)]);
     const T = s.L.totals;
-    const G = splitTotal(T, s.report.groups);
+    const G = splitTotal(T, s.report.groups, s.report.claims);
     w([]); w(['Trip cost (RM)']);
     [['Travel spending', G.travel_spend], ['Settlement differences', T.fx], ['Leftover cash charged', T.leftover], ['Rounding difference', T.rounding],
-      ['Travel cost', G.travel], ['Shopping', G.shopping], ['Full trip cost', T.total]].forEach(([label, v]) => w([label, num(v, 'MYR')]));
+      ['Travel cost', G.travel], ['Shopping', G.shopping], ['Full trip cost', T.total], ['Claims received', G.received], ['Trip cost after claims', G.net]]
+      .forEach(([label, v]) => w([label, num(v, 'MYR')]));
     w(['Items with RM pending', s.L.pending.count]);
     w([]); w(['Change history']);
     w(['Date and time', 'Area', 'Change']);
@@ -684,6 +836,25 @@
      Card and bank charges go in one by one. Cash, kitty and friend-paid spending go in as one line per category per day. */
   const TRAVEL = 'Travel cash', IOU = 'Trip IOUs', RMCASH = 'Cash (RM)', NOT_RECORDED = '';
   const CAT_LEFT = 'Leftover foreign cash', CAT_ROUND = 'Rounding difference', CAT_FX = 'FX difference', KIND_FX = 'Trip FX difference', KIND_SHARED = 'Shared trip cost';
+  const KIND_CLAIM = 'Trip claim paid'; // claim money that has no expense line of its own in the file
+  /* What each business claim got back from the payments recorded in the trip, shared out by my share the same way as the totals. */
+  function claimGot(db, L) {
+    const rev = new Set(db.reversals.map(r => r.kind + ':' + r.row_id)), out = new Map();
+    for (const p of db.claim_payments) {
+      if (rev.has('claim_payment:' + p.id) || p.kind !== 'business') continue;
+      const ids = db.claim_items.filter(r => r.payment_id === p.id).map(r => r.expense_id).sort((a, b) => a - b).filter(i => L.expenses[i]);
+      if (!ids.length) continue;
+      const w = ids.map(i => Math.max(L.expenses[i].my_rm || 0, 0)), tot = w.reduce((a, b) => a + b, 0);
+      let left = p.rm_sen;
+      ids.forEach((i, n) => {
+        let part = n === ids.length - 1 ? left : (!tot ? 0 : Number(BigInt(p.rm_sen) * BigInt(w[n]) / BigInt(tot)));
+        if (!tot) part = n === 0 ? p.rm_sen : 0;
+        left -= part;
+        out.set(i, { amount: part, date: p.date, account_id: p.account_id, pid: p.id });
+      });
+    }
+    return out;
+  }
   function exportMain(db) {
     if (db.trip.status !== 'closed') fail('Close the trip first. The file for the main tracker is made from a closed trip, when every RM is final.');
     const L = ledger(db), t = db.trip, dd = decs(db), me = meId(db);
@@ -716,18 +887,48 @@
       g.amount += amt; g.refs.push(ref); groups.set(key, g);
     };
     let tickedBills = 0;
+    /* A business claim goes in as its own line, marked reimbursable, so the main tracker keeps track of it until the money comes
+       back. A claim already paid in the trip goes in as received, with the money in the account it was paid into. Tax refunds
+       are not marked: the refund is only part of the price, and is not known until it is paid. */
+    const got = claimGot(db, L), payAcct = g => (g.account_id ? accts.get(g.account_id) : NOT_RECORDED);
+    const extra = (x, ref, g, amt, why) => add({ type: 'income', date: g.date, account: payAcct(g), kind: KIND_CLAIM, amount: amt, source: `P#${g.pid}|${ref}`,
+      note: `${tag}: claim payment P#${g.pid} for ${ref}${x.vendor ? ' ' + x.vendor : ''}, ${why}` });
+    const claimLines = (x, ref, cat, parts, note) => {
+      const g = got.get(x.id), sum = parts.reduce((a, q) => a + Math.max(q.amount, 0), 0);
+      let R = g ? Math.min(g.amount, sum) : 0, left = R;
+      parts.forEach((q, n) => {
+        if (q.amount <= 0) return;
+        const last = parts.slice(n + 1).every(z => z.amount <= 0);
+        const r = !g ? 0 : last ? left : Number(BigInt(R) * BigInt(q.amount) / BigInt(sum));
+        left -= r;
+        add(Object.assign({ type: 'expense', date: x.date, account: q.account, category: cat, amount: q.amount, vendor: x.vendor, source: ref + q.tail,
+          note: `${tag}: ${note}`, reimb: q.amount }, r > 0 ? { reimb_received: { date: g.date, amount: r, account: payAcct(g) } } : {}));
+      });
+      if (g && g.amount > R) extra(x, ref, g, g.amount - R, 'above your share of the cost');
+    };
     for (const x of [...exps].sort((a, b) => a.seq - b.seq)) {
       const v = L.expenses[x.id], cat = cats.get(x.category_id), ref = `E#${x.id}`;
       const others = (v.bill_rm || 0) - v.my_rm, foreign = fmt(x.amount, x.currency, dd[x.currency]);
+      const biz = x.claim === 'business';
+      if (biz && x.pay !== 'account') {
+        const parts = x.pay === 'cash' ? [{ account: x.currency === HOME ? RMCASH : TRAVEL, amount: v.my_rm, tail: '' }]
+          : x.pay === 'other' ? [{ account: IOU, amount: v.my_rm, tail: '' }]
+          : [{ account: TRAVEL, amount: v.from_stake, tail: '|stake' }, { account: IOU, amount: v.owed, tail: '|owed' }];
+        claimLines(x, ref, cat, parts, `${foreign}, business claim`);
+        if (x.pay === 'cash') group(`${x.date}|${parts[0].account}|others`, { type: 'transfer', date: x.date, from: parts[0].account, to: IOU }, others, ref);
+        continue;
+      }
       if (x.pay === 'account') {
         const acct = accts.get(x.account_id);
         if (x.in_main) {
+          if (biz && got.get(x.id)) extra(x, ref, got.get(x.id), got.get(x.id).amount, 'an expense already in the main tracker');
           tickedBills += v.bill_rm;
           add({ type: 'income', date: x.date, account: IOU, kind: KIND_SHARED, amount: others, source: ref + '|shared',
             note: `${tag}: the other travellers' share of ${ref}${x.vendor ? ' ' + x.vendor : ''}, which is already in the main tracker in full` });
           continue;
         }
-        add({ type: 'expense', date: x.date, account: acct, category: cat, amount: v.my_rm, vendor: x.vendor, source: ref,
+        if (biz) claimLines(x, ref, cat, [{ account: acct, amount: v.my_rm, tail: '' }], `${foreign}` + (others > 0 ? `, your share of ${rmf(v.bill_rm)}` : '') + ', business claim');
+        else add({ type: 'expense', date: x.date, account: acct, category: cat, amount: v.my_rm, vendor: x.vendor, source: ref,
           note: `${tag}: ${foreign}` + (others > 0 ? `, your share of ${rmf(v.bill_rm)}` : '') });
         add({ type: 'transfer', date: x.date, from: acct, to: IOU, amount: others, source: ref + '|others',
           note: `${tag}: the other travellers' share of ${ref}${x.vendor ? ' ' + x.vendor : ''}` });
@@ -781,15 +982,18 @@
       else if (l.type === 'income') mv(l.account, l.amount);
       else { mv(l.from, -l.amount); mv(l.to, l.amount); }
     }
-    const spent = lines.filter(l => l.type === 'expense').reduce((a, l) => a + l.amount, 0), back = lines.filter(l => l.type === 'income').reduce((a, l) => a + l.amount, 0);
-    const named = new Set(lines.flatMap(l => [l.account, l.from, l.to]).filter(a => a !== undefined));
+    const isClaim = l => l.type === 'income' && l.kind === KIND_CLAIM; // claim money is not part of the trip cost, so the checks leave it out
+    const spent = lines.filter(l => l.type === 'expense').reduce((a, l) => a + l.amount, 0), back = lines.filter(l => l.type === 'income' && !isClaim(l)).reduce((a, l) => a + l.amount, 0);
+    const named = new Set(lines.flatMap(l => [l.account, l.from, l.to, l.reimb_received && l.reimb_received.account]).filter(a => a !== undefined));
     return { app: FORMAT, kind: 'main-tracker-file', version: 1, made_at: now(),
       trip: { name: t.name, kind: t.kind, start_date: t.start_date, end_date: t.end_date, created_at: t.created_at, uid: tripKey, closing_date: closing },
       accounts: { travel_cash: TRAVEL, ious: IOU, rm_cash: RMCASH, used: [...named].filter(a => a !== NOT_RECORDED).sort(), not_recorded: lines.some(l => l.from === NOT_RECORDED || l.to === NOT_RECORDED) },
       categories: [...new Set(lines.filter(l => l.type === 'expense').map(l => l.category))].sort(),
       income_kinds: [...new Set(lines.filter(l => l.type === 'income').map(l => l.kind))].sort(),
       checks: { trip_total: T.total, spending_minus_income: spent - back, already_in_main: tickedBills, cash_bought_already_in_main: tickedCash,
-        travel_cash_end: bal[TRAVEL] || 0, ious_end: bal[IOU] || 0, still_owed_to_you: T.outstanding },
+        travel_cash_end: bal[TRAVEL] || 0, ious_end: bal[IOU] || 0, still_owed_to_you: T.outstanding,
+        claims_reimbursable: lines.reduce((a, l) => a + (l.reimb || 0), 0),
+        claims_received: lines.reduce((a, l) => a + (l.reimb_received ? l.reimb_received.amount : 0), 0) + lines.filter(isClaim).reduce((a, l) => a + l.amount, 0) },
       lines };
   }
 
@@ -820,12 +1024,13 @@
     if (crc32(f.data) !== f.check) fail('This backup is damaged or incomplete, so it was not loaded.');
     let db;
     try { db = JSON.parse(f.data); } catch (e) { fail('This backup is damaged or incomplete, so it was not loaded.'); }
+    if (db && typeof db === 'object') for (const t of NEWER_TABLES) if (db[t] === undefined) db[t] = [];
     if (!db || !db.trip || TABLES.some(t => !Array.isArray(db[t])) || !db.travellers.some(t => t.is_me)) fail('This backup is missing parts of the trip, so it was not loaded.');
     try { upgrade(db); ledger(db); } catch (e) { fail('This backup could not be read, so it was not loaded.'); }
     return { db, summary: { name: db.trip.name, start_date: db.trip.start_date, end_date: db.trip.end_date, status: db.trip.status, saved_at: f.saved_at, entries: f.entries } };
   }
 
-  const api = { KNOWN, TRIP_KINDS, GROUPS, DEFAULT_CATEGORIES, splitTotal, ACCOUNT_TYPES, clock, todayStr, now, slug, newTrip, write, state, rates, history, exportCsv, exportMain, makeBackup, readBackup,
+  const api = { KNOWN, TRIP_KINDS, GROUPS, CLAIMS, claimsCsv, DEFAULT_CATEGORIES, splitTotal, ACCOUNT_TYPES, clock, todayStr, now, slug, newTrip, write, state, rates, history, exportCsv, exportMain, makeBackup, readBackup,
     cleanText, vText, crc32, TABLES, InputError, ACTIONS: Object.keys(ACTIONS) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TripApp = api;
